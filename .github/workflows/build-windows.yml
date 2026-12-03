@@ -733,7 +733,7 @@ jobs:
         with:
           cuda: '12.6.3'
           method: 'network'
-          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "crt", "visual_studio_integration"]'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration"]'
 
       - name: Verify and Copy CUDA runtime for bundling
         if: matrix.gpu_backend == 'cuda'
