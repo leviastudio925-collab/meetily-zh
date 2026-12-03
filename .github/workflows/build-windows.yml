@@ -29,6 +29,20 @@ on:
         required: true
         type: boolean
         default: true
+      gpu-backend:
+        description: 'GPU backend to build (vulkan, cuda, or both)'
+        required: true
+        type: choice
+        options:
+          - both
+          - cuda
+          - vulkan
+        default: both
+      cuda-architectures:
+        description: 'CMAKE_CUDA_ARCHITECTURES for CUDA build (e.g. 89 for RTX 40xx, 75;86;89 for RTX 20/30/40)'
+        required: false
+        type: string
+        default: '75;86;89'
 
 # Cancel duplicate workflow runs
 concurrency:
@@ -40,9 +54,44 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  prepare:
+    name: Prepare Build Matrix
+    runs-on: ubuntu-latest
+    outputs:
+      backends: ${{ steps.set-matrix.outputs.backends }}
+    steps:
+      - name: Determine GPU backends to build
+        id: set-matrix
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            case "${{ github.event.inputs.gpu-backend }}" in
+              cuda)
+                BACKENDS='["cuda"]'
+                ;;
+              vulkan)
+                BACKENDS='["vulkan"]'
+                ;;
+              *)
+                BACKENDS='["vulkan","cuda"]'
+                ;;
+            esac
+          elif [[ "${{ github.ref_name }}" == *-cuda ]]; then
+            BACKENDS='["cuda"]'
+          else
+            BACKENDS='["vulkan","cuda"]'
+          fi
+          echo "Selected GPU backends: $BACKENDS"
+          echo "backends=$BACKENDS" >> "$GITHUB_OUTPUT"
+
   build-windows:
-    name: Build Windows (x64)
+    name: Build Windows (x64 - ${{ matrix.gpu_backend }})
+    needs: prepare
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu_backend: ${{ fromJson(needs.prepare.outputs.backends) }}
     permissions:
       contents: write
 
@@ -509,6 +558,8 @@ jobs:
         shell: pwsh
         env:
           PORTABLE_BUILD_PROFILE: ${{ steps.build-profile.outputs.profile }}
+          GPU_BACKEND: ${{ matrix.gpu_backend }}
+          CUDA_ARCHS: ${{ github.event.inputs.cuda-architectures || '75;86;89' }}
         run: |
           $cmakeHook = (Join-Path $env:GITHUB_WORKSPACE ".github/force-portable-ggml.cmake").Replace('\', '/')
           "CMAKE_PROJECT_INCLUDE=$cmakeHook" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -516,14 +567,28 @@ jobs:
 
           $buildDirectory = "target/x86_64-pc-windows-msvc/$env:PORTABLE_BUILD_PROFILE"
           $configPath = (Join-Path $env:RUNNER_TEMP "tauri.windows-portable.conf.json").Replace('\', '/')
-          @{
+          $tauriOverride = @{
             build = @{
               beforeBundleCommand = @{
                 script = "node .github/verify-portable-ggml.cjs $buildDirectory"
                 cwd = $env:GITHUB_WORKSPACE
               }
             }
-          } | ConvertTo-Json -Depth 4 | Set-Content -Path $configPath -Encoding utf8
+          }
+
+          if ($env:GPU_BACKEND -eq "cuda") {
+            "CMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "Configured CMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS"
+            $tauriOverride["bundle"] = @{
+              resources = @{
+                "templates" = "templates"
+                "binaries/onnxruntime" = "."
+                "cuda-runtime" = "."
+              }
+            }
+          }
+
+          $tauriOverride | ConvertTo-Json -Depth 5 | Set-Content -Path $configPath -Encoding utf8
           "args=--config `"$configPath`"" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Rust cache
@@ -531,15 +596,17 @@ jobs:
         with:
           workspaces: ". -> target"
           prefix-key: windows-portable-v1
-          key: windows-x64-vulkan-v2
+          key: windows-x64-${{ matrix.gpu_backend }}-v2
 
       - name: Install Vulkan SDK
+        if: matrix.gpu_backend == 'vulkan'
         uses: humbletim/install-vulkan-sdk@v1.2
         with:
           version: 1.4.309.0
           cache: true
 
       - name: Verify and Configure Vulkan SDK
+        if: matrix.gpu_backend == 'vulkan'
         shell: pwsh
         run: |
           Write-Host "=== Vulkan SDK Configuration ==="
@@ -608,6 +675,7 @@ jobs:
           Write-Host "=== Vulkan SDK Configuration Complete ==="
 
       - name: Copy Vulkan runtime for bundling
+        if: matrix.gpu_backend == 'vulkan'
         shell: pwsh
         run: |
           # Create runtime directory
@@ -658,6 +726,53 @@ jobs:
           # Verify
           Write-Host "Contents of vulkan-runtime directory:"
           Get-ChildItem $runtimeDir -ErrorAction SilentlyContinue
+
+      - name: Install CUDA Toolkit
+        if: matrix.gpu_backend == 'cuda'
+        uses: Jimver/cuda-toolkit@v0.2.35
+        with:
+          cuda: '12.6.3'
+          method: 'network'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "crt", "visual_studio_integration"]'
+
+      - name: Verify and Copy CUDA runtime for bundling
+        if: matrix.gpu_backend == 'cuda'
+        shell: pwsh
+        run: |
+          Write-Host "=== CUDA Toolkit Configuration ==="
+          Write-Host "CUDA_PATH: $env:CUDA_PATH"
+          nvcc --version
+
+          if (-not $env:CUDA_PATH -or -not (Test-Path $env:CUDA_PATH)) {
+            Write-Error "CUDA_PATH not set or directory does not exist"
+            exit 1
+          }
+
+          $cudaBin = Join-Path $env:CUDA_PATH "bin"
+          $runtimeDir = "frontend/src-tauri/cuda-runtime"
+          New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
+
+          $patterns = @("cudart64_*.dll", "cublas64_*.dll", "cublasLt64_*.dll")
+          $missing = @()
+          foreach ($pattern in $patterns) {
+            $matches = Get-ChildItem -Path $cudaBin -Filter $pattern -ErrorAction SilentlyContinue
+            if ($matches) {
+              foreach ($file in $matches) {
+                Copy-Item $file.FullName -Destination $runtimeDir -Force
+                Write-Host "Copied $($file.Name) to $runtimeDir"
+              }
+            } else {
+              $missing += $pattern
+            }
+          }
+
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing required CUDA runtime DLLs in ${cudaBin}: $($missing -join ', ')"
+            exit 1
+          }
+
+          Write-Host "Contents of cuda-runtime directory:"
+          Get-ChildItem $runtimeDir | Format-Table Name, Length
 
       - name: Install frontend dependencies
         run: |
@@ -716,19 +831,37 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         with:
           projectPath: frontend
-          args: --target x86_64-pc-windows-msvc --features vulkan ${{ steps.build-profile.outputs.args }} ${{ steps.windows-portability.outputs.args }}
+          args: --target x86_64-pc-windows-msvc --features ${{ matrix.gpu_backend }} ${{ steps.build-profile.outputs.args }} ${{ steps.windows-portability.outputs.args }}
+
+      - name: Rename CUDA artifacts
+        if: matrix.gpu_backend == 'cuda'
+        shell: pwsh
+        run: |
+          $bundleRoot = "target/x86_64-pc-windows-msvc/${{ steps.build-profile.outputs.profile }}/bundle"
+          foreach ($dir in @("$bundleRoot/nsis", "$bundleRoot/msi")) {
+            if (Test-Path $dir) {
+              Get-ChildItem -Path $dir -File | Where-Object { $_.Name -match '\.(exe|msi)(\.sig)?$' -and $_.Name -notmatch '-cuda' } | ForEach-Object {
+                $newName = $_.Name -replace '(_x64)([-_])', '$1-cuda$2'
+                if ($newName -eq $_.Name) {
+                  $newName = $_.Name -replace '(\.(exe|msi)(\.sig)?)$', '-cuda$1'
+                }
+                Rename-Item -Path $_.FullName -NewName $newName -Force
+                Write-Host "Renamed $($_.Name) -> $newName"
+              }
+            }
+          }
 
       - name: Verify build artifacts
         shell: bash
         run: |
-          echo "## Build Artifacts"
+          echo "## Build Artifacts (${{ matrix.gpu_backend }})"
           find target/x86_64-pc-windows-msvc/${{ steps.build-profile.outputs.profile }}/bundle -type f \( -name "*.msi" -o -name "*.exe" \) -exec ls -lh {} \;
 
       - name: Upload artifacts
         if: ${{ github.event.inputs.upload-artifacts != 'false' }}
         uses: actions/upload-artifact@v4
         with:
-          name: meetily-windows-x64-${{ steps.build-profile.outputs.profile }}-${{ steps.get-version.outputs.version }}
+          name: meetily-windows-x64-${{ matrix.gpu_backend }}-${{ steps.build-profile.outputs.profile }}-${{ steps.get-version.outputs.version }}
           path: |
             target/x86_64-pc-windows-msvc/${{ steps.build-profile.outputs.profile }}/bundle/msi/*.msi
             target/x86_64-pc-windows-msvc/${{ steps.build-profile.outputs.profile }}/bundle/msi/*.msi.sig
@@ -750,11 +883,12 @@ jobs:
       - name: Generate build summary
         shell: bash
         run: |
-          echo "## 🪟 Windows Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "## 🪟 Windows Build Summary (${{ matrix.gpu_backend }})" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Version** | ${{ steps.get-version.outputs.version }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **GPU Backend** | ${{ matrix.gpu_backend }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Build Profile** | ${{ steps.build-profile.outputs.profile }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Target** | x86_64-pc-windows-msvc |" >> $GITHUB_STEP_SUMMARY
           echo "| **Signed** | ${{ (github.event.inputs.sign-build == 'true') && '✅ Yes' || '❌ No' }} |" >> $GITHUB_STEP_SUMMARY
