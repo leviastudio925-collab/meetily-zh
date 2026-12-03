@@ -1,0 +1,54 @@
+name: "Publish Existing Artifact to Release"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-artifact-release.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Workflow Run ID'
+        required: true
+        default: '47094670464'
+      tag_name:
+        description: 'Release Tag Name'
+        required: true
+        default: 'win-v0.5.0-zh'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download artifact and publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.inputs.run_id || '47094670464' }}
+          TAG_NAME: ${{ github.event.inputs.tag_name || 'win-v0.5.0-zh' }}
+        run: |
+          mkdir -p dist_artifacts
+          gh run download "$RUN_ID" --repo "${{ github.repository }}" --dir dist_artifacts
+          find dist_artifacts -type f \( -name "*.exe" -o -name "*.msi" \) -exec mv -t . {} +
+          ls -lh *.exe *.msi
+
+          cat << 'EOF' > release_notes.md
+          ## Meetily 0.5.0 简体中文增强版 (Windows x64 / Vulkan GPU 加速)
+
+          基于官方 [Zackriya-Solutions/meetily](https://github.com/Zackriya-Solutions/meetily) `v0.5.0` 构建：
+          - **Whisper 强制简体中文转写**：选择简体中文（`zh`）时自动注入 `以下是普通话的句子。` 引导词，解决默认输出繁体中文的问题（同时支持 `繁體中文 (zh-Hant)`）。
+          - **新增转写语言设置**：在「设置 → 转写」页直接提供转写语言下拉选项，默认简体中文。
+          - **核心界面汉化**：汉化侧边栏、设置导航、常规设置及转写设置界面。
+          - **内置 Vulkan GPU 加速**：支持 NVIDIA/AMD/Intel 显卡加速推理，无缝兼容原有 `com.meetily.ai` 数据目录与已下载模型。
+          EOF
+
+          if gh release view "$TAG_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" *.exe *.msi --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG_NAME" *.exe *.msi \
+              --repo "${{ github.repository }}" \
+              --title "Meetily 0.5.0 简体中文增强版 (Windows x64)" \
+              --notes-file release_notes.md
+          fi
