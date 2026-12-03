@@ -577,8 +577,10 @@ jobs:
           }
 
           if ($env:GPU_BACKEND -eq "cuda") {
+            "CMAKE_GENERATOR=Ninja" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             "CMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            Write-Host "Configured CMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS"
+            "CUDAFLAGS=-allow-unsupported-compiler" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "Configured Ninja generator, CMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS, and CUDAFLAGS=-allow-unsupported-compiler"
             $tauriOverride["bundle"] = @{
               resources = @{
                 "templates" = "templates"
@@ -727,19 +729,30 @@ jobs:
           Write-Host "Contents of vulkan-runtime directory:"
           Get-ChildItem $runtimeDir -ErrorAction SilentlyContinue
 
+      - name: Setup MSVC Developer Environment (for Ninja + CUDA)
+        if: matrix.gpu_backend == 'cuda'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: Install CUDA Toolkit
         if: matrix.gpu_backend == 'cuda'
         uses: Jimver/cuda-toolkit@v0.2.35
         with:
           cuda: '12.6.3'
           method: 'network'
-          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration"]'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev"]'
 
       - name: Verify and Copy CUDA runtime for bundling
         if: matrix.gpu_backend == 'cuda'
         shell: pwsh
         run: |
-          Write-Host "=== CUDA Toolkit Configuration ==="
+          Write-Host "=== CUDA Toolkit & Ninja Configuration ==="
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            Write-Host "Ninja not found in PATH, installing via winget/choco..."
+            choco install ninja -y --no-progress
+          }
+          ninja --version
           Write-Host "CUDA_PATH: $env:CUDA_PATH"
           nvcc --version
 
