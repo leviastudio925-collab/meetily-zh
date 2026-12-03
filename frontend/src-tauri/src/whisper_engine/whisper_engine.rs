@@ -388,11 +388,58 @@ impl WhisperEngine {
         self.current_context.read().await.is_some()
     }
     
+    // Collapse excessive consecutive identical characters (e.g. CJK hallucination loops like "對對對對...")
+    fn collapse_char_repetitions(text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut last_char: Option<char> = None;
+        let mut run_len: usize = 0;
+
+        for ch in text.chars() {
+            if Some(ch) == last_char {
+                run_len += 1;
+            } else {
+                last_char = Some(ch);
+                run_len = 1;
+            }
+
+            // Allow numbers/ASCII punctuation (e.g. "10000", "......") up to 6, collapse CJK/letter runs > 3
+            let max_run = if ch.is_ascii_digit() || ch.is_ascii_punctuation() || ch.is_whitespace() {
+                6
+            } else {
+                3
+            };
+            if run_len <= max_run {
+                out.push(ch);
+            }
+        }
+
+        out
+    }
+
+    // Enforce Simplified/Traditional Chinese script when user explicitly selects zh / zh-Hant
+    fn normalize_chinese_script(text: &str, language: Option<&str>) -> String {
+        if text.is_empty() {
+            return String::new();
+        }
+        match language {
+            Some("zh") | Some("zh-Hans") | Some("zh-CN") => {
+                zhconv::zhconv(text, zhconv::Variant::ZhHans)
+            }
+            Some("zh-Hant") | Some("zh-TW") => {
+                zhconv::zhconv(text, zhconv::Variant::ZhHant)
+            }
+            _ => text.to_string(),
+        }
+    }
+
     // Enhanced function to clean repetitive text patterns and meaningless outputs
     fn clean_repetitive_text(text: &str) -> String {
         if text.is_empty() {
             return String::new();
         }
+
+        let collapsed = Self::collapse_char_repetitions(text);
+        let text = collapsed.as_str();
 
         // Check for obviously meaningless patterns first
         if Self::is_meaningless_output(text) {
@@ -658,6 +705,7 @@ impl WhisperEngine {
 
         let final_result = result.trim().to_string();
         let cleaned_result = Self::clean_repetitive_text(&final_result);
+        let normalized_result = Self::normalize_chinese_script(&cleaned_result, language.as_deref());
 
         let avg_confidence = if segment_count > 0 {
             total_confidence / segment_count as f32
@@ -665,7 +713,7 @@ impl WhisperEngine {
             0.0
         };
 
-        Ok((cleaned_result, avg_confidence, is_partial))
+        Ok((normalized_result, avg_confidence, is_partial))
     }
 
     pub async fn transcribe_audio(
@@ -735,7 +783,8 @@ impl WhisperEngine {
             }
         }
 
-        Ok(Self::clean_repetitive_text(result.trim()))
+        let cleaned_result = Self::clean_repetitive_text(result.trim());
+        Ok(Self::normalize_chinese_script(&cleaned_result, language.as_deref()))
     }
     
     pub async fn get_models_directory(&self) -> PathBuf {
