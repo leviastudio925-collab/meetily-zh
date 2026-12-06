@@ -86,6 +86,16 @@ const Sidebar: React.FC = () => {
     currentTitle: ''
   });
   const [editingTitle, setEditingTitle] = useState<string>('');
+  const [appVersion, setAppVersion] = useState<string>('0.5.0');
+
+  useEffect(() => {
+    import('@tauri-apps/api/app')
+      .then(({ getVersion }) => getVersion())
+      .then((version) => {
+        if (version) setAppVersion(version);
+      })
+      .catch(() => {});
+  }, []);
 
   // Ensure 'meetings' folder is always expanded
   useEffect(() => {
@@ -813,7 +823,7 @@ const Sidebar: React.FC = () => {
             </button>
             <FeedbackLink isCollapsed={isCollapsed} />
             <div className="w-full flex items-center justify-center px-3 py-1 text-xs text-gray-400">
-              v0.5.0
+              v{appVersion}
             </div>
           </div>
         )}

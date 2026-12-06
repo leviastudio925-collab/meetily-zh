@@ -101,11 +101,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get version from tauri.conf.json
+      - name: Determine build version
         id: get-version
         shell: bash
         run: |
           VERSION=$(grep -o '"version": "[^"]*"' frontend/src-tauri/tauri.conf.json | cut -d'"' -f4)
+          if [[ "${{ github.ref }}" == refs/tags/win-v* ]]; then
+            TAG_VERSION=$(echo "${{ github.ref_name }}" | sed -nE 's/^win-v([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p')
+            if [[ -n "$TAG_VERSION" ]]; then
+              VERSION="$TAG_VERSION"
+            fi
+          fi
           echo "Application version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -560,6 +566,7 @@ jobs:
           PORTABLE_BUILD_PROFILE: ${{ steps.build-profile.outputs.profile }}
           GPU_BACKEND: ${{ matrix.gpu_backend }}
           CUDA_ARCHS: ${{ github.event.inputs.cuda-architectures || '75;86;89' }}
+          APP_VERSION: ${{ steps.get-version.outputs.version }}
         run: |
           $cmakeHook = (Join-Path $env:GITHUB_WORKSPACE ".github/force-portable-ggml.cmake").Replace('\', '/')
           "CMAKE_PROJECT_INCLUDE=$cmakeHook" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -568,6 +575,7 @@ jobs:
           $buildDirectory = "target/x86_64-pc-windows-msvc/$env:PORTABLE_BUILD_PROFILE"
           $configPath = (Join-Path $env:RUNNER_TEMP "tauri.windows-portable.conf.json").Replace('\', '/')
           $tauriOverride = @{
+            version = $env:APP_VERSION
             build = @{
               beforeBundleCommand = @{
                 script = "node .github/verify-portable-ggml.cjs $buildDirectory"
