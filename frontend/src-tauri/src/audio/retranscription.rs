@@ -1,6 +1,8 @@
 // Retranscription module - allows re-processing stored audio with different settings
 
 use crate::audio::decoder::decode_audio_file;
+use crate::audio::recording_state::DeviceType;
+use crate::audio::transcription::worker::format_labeled_transcript_for_mode;
 use crate::audio::vad::get_speech_chunks_with_progress;
 use super::common::{create_transcript_segments, split_segment_at_silence, write_transcripts_json};
 use super::constants::AUDIO_EXTENSIONS;
@@ -218,58 +220,125 @@ async fn run_retranscription<R: Runtime>(
         return Err(anyhow!("Retranscription cancelled"));
     }
 
-    // Convert to 16kHz mono format (CPU-intensive, run in blocking task)
-    let audio_samples = tokio::task::spawn_blocking(move || {
-        decoded.to_whisper_format()
-    })
-    .await
-    .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
-    info!("Converted to 16kHz mono format: {} samples", audio_samples.len());
+    let speaker_label_mode = crate::get_speaker_label_mode_internal();
+    let use_dual_track = decoded.channels == 2 && speaker_label_mode != "none";
 
-    emit_progress(&app, &meeting_id, "vad", 20, "Detecting speech segments...");
-
-    // Check for cancellation
-    if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-        return Err(anyhow!("Retranscription cancelled"));
-    }
-
-    // Use VAD to find natural speech boundaries (same approach as live transcription)
-    // IMPORTANT: Run VAD in a blocking task to avoid blocking the async runtime
-    // For large files (35+ minutes), VAD processing can take several minutes
+    // Convert to 16kHz format (stereo dual-track when 2ch + labels enabled, otherwise mono)
     let app_for_vad = app.clone();
     let meeting_id_for_vad = meeting_id.clone();
 
-    let speech_segments = tokio::task::spawn_blocking(move || {
-        get_speech_chunks_with_progress(
-            &audio_samples,
-            VAD_REDEMPTION_TIME_MS,
-            |vad_progress, segments_found| {
-                // Map VAD progress (0-100) to overall progress (20-25)
-                let overall_progress = 20 + (vad_progress as f32 * 0.05) as u32;
-                emit_progress(
-                    &app_for_vad,
-                    &meeting_id_for_vad,
-                    "vad",
-                    overall_progress,
-                    &format!("Detecting speech segments... {}% ({} found)", vad_progress, segments_found),
-                );
+    let tagged_speech_segments: Vec<(crate::audio::vad::SpeechSegment, Option<DeviceType>)> =
+        if use_dual_track {
+            let (mic_samples, sys_samples) = tokio::task::spawn_blocking(move || {
+                decoded
+                    .to_whisper_stereo_tracks()
+                    .expect("channels == 2 verified")
+            })
+            .await
+            .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
+            info!(
+                "Converted dual-track stereo to 16kHz: mic={} samples, system={} samples",
+                mic_samples.len(),
+                sys_samples.len()
+            );
 
-                // Return false to cancel if cancellation requested
-                !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
-            },
-        )
-    })
-    .await
-    .map_err(|e| anyhow!("VAD task panicked: {}", e))?
-    .map_err(|e| anyhow!("VAD processing failed: {}", e))?;
+            emit_progress(&app, &meeting_id, "vad", 20, "Detecting speech segments (dual-track)...");
+            if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
+                return Err(anyhow!("Retranscription cancelled"));
+            }
 
-    let total_segments = speech_segments.len();
-    info!("VAD detected {} speech segments (redemption_time={}ms)", total_segments, VAD_REDEMPTION_TIME_MS);
+            tokio::task::spawn_blocking(move || -> Result<Vec<(crate::audio::vad::SpeechSegment, Option<DeviceType>)>> {
+                let mic_segments = get_speech_chunks_with_progress(
+                    &mic_samples,
+                    VAD_REDEMPTION_TIME_MS,
+                    |vad_progress, segments_found| {
+                        let overall_progress = 20 + (vad_progress as f32 * 0.025) as u32;
+                        emit_progress(
+                            &app_for_vad,
+                            &meeting_id_for_vad,
+                            "vad",
+                            overall_progress,
+                            &format!("Detecting mic speech... {}% ({} found)", vad_progress, segments_found),
+                        );
+                        !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
+                    },
+                )?;
+                let sys_segments = get_speech_chunks_with_progress(
+                    &sys_samples,
+                    VAD_REDEMPTION_TIME_MS,
+                    |vad_progress, segments_found| {
+                        let overall_progress = 22 + (vad_progress as f32 * 0.03) as u32;
+                        emit_progress(
+                            &app_for_vad,
+                            &meeting_id_for_vad,
+                            "vad",
+                            overall_progress,
+                            &format!("Detecting system speech... {}% ({} found)", vad_progress, segments_found),
+                        );
+                        !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
+                    },
+                )?;
+                let mut combined: Vec<(crate::audio::vad::SpeechSegment, Option<DeviceType>)> =
+                    Vec::with_capacity(mic_segments.len() + sys_segments.len());
+                for seg in mic_segments {
+                    combined.push((seg, Some(DeviceType::Microphone)));
+                }
+                for seg in sys_segments {
+                    combined.push((seg, Some(DeviceType::System)));
+                }
+                combined.sort_by(|a, b| a.0.start_timestamp_ms.total_cmp(&b.0.start_timestamp_ms));
+                Ok(combined)
+            })
+            .await
+            .map_err(|e| anyhow!("VAD task panicked: {}", e))?
+            .map_err(|e| anyhow!("VAD processing failed: {}", e))?
+        } else {
+            let audio_samples = tokio::task::spawn_blocking(move || {
+                decoded.to_whisper_format()
+            })
+            .await
+            .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
+            info!("Converted to 16kHz mono format: {} samples", audio_samples.len());
+
+            emit_progress(&app, &meeting_id, "vad", 20, "Detecting speech segments...");
+            if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
+                return Err(anyhow!("Retranscription cancelled"));
+            }
+
+            let mono_segments = tokio::task::spawn_blocking(move || {
+                get_speech_chunks_with_progress(
+                    &audio_samples,
+                    VAD_REDEMPTION_TIME_MS,
+                    |vad_progress, segments_found| {
+                        // Map VAD progress (0-100) to overall progress (20-25)
+                        let overall_progress = 20 + (vad_progress as f32 * 0.05) as u32;
+                        emit_progress(
+                            &app_for_vad,
+                            &meeting_id_for_vad,
+                            "vad",
+                            overall_progress,
+                            &format!("Detecting speech segments... {}% ({} found)", vad_progress, segments_found),
+                        );
+
+                        // Return false to cancel if cancellation requested
+                        !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
+                    },
+                )
+            })
+            .await
+            .map_err(|e| anyhow!("VAD task panicked: {}", e))?
+            .map_err(|e| anyhow!("VAD processing failed: {}", e))?;
+
+            mono_segments.into_iter().map(|seg| (seg, None)).collect()
+        };
+
+    let total_segments = tagged_speech_segments.len();
+    info!("VAD detected {} speech segments (redemption_time={}ms, dual_track={})", total_segments, VAD_REDEMPTION_TIME_MS, use_dual_track);
 
     // Diagnostic: log segment duration distribution
-    if !speech_segments.is_empty() {
-        let durations_ms: Vec<f64> = speech_segments.iter()
-            .map(|s| s.end_timestamp_ms - s.start_timestamp_ms)
+    if !tagged_speech_segments.is_empty() {
+        let durations_ms: Vec<f64> = tagged_speech_segments.iter()
+            .map(|(s, _)| s.end_timestamp_ms - s.start_timestamp_ms)
             .collect();
         let total_speech_ms: f64 = durations_ms.iter().sum();
         let avg_duration = total_speech_ms / durations_ms.len() as f64;
@@ -282,7 +351,7 @@ async fn run_retranscription<R: Runtime>(
             (total_speech_ms / 1000.0 / duration_seconds) * 100.0
         );
         // Log first 10 segments for detailed inspection
-        for (i, seg) in speech_segments.iter().take(10).enumerate() {
+        for (i, (seg, _)) in tagged_speech_segments.iter().take(10).enumerate() {
             let dur = seg.end_timestamp_ms - seg.start_timestamp_ms;
             debug!("  Segment {}: {:.0}ms-{:.0}ms ({:.0}ms, {} samples)",
                 i, seg.start_timestamp_ms, seg.end_timestamp_ms, dur, seg.samples.len());
@@ -316,8 +385,8 @@ async fn run_retranscription<R: Runtime>(
     // for the lowest-energy window near the target split point and cut there.
     const MAX_SEGMENT_SAMPLES: usize = 25 * 16000; // 25 seconds at 16kHz
 
-    let mut processable_segments: Vec<crate::audio::vad::SpeechSegment> = Vec::new();
-    for segment in &speech_segments {
+    let mut processable_segments: Vec<(crate::audio::vad::SpeechSegment, Option<DeviceType>)> = Vec::new();
+    for (segment, device_type) in &tagged_speech_segments {
         if segment.samples.len() > MAX_SEGMENT_SAMPLES {
             debug!(
                 "Splitting large segment ({:.0}ms, {} samples) at silence boundaries",
@@ -327,10 +396,15 @@ async fn run_retranscription<R: Runtime>(
 
             let sub_segments = split_segment_at_silence(segment, MAX_SEGMENT_SAMPLES);
             debug!("Split into {} sub-segments", sub_segments.len());
-            processable_segments.extend(sub_segments);
+            for sub in sub_segments {
+                processable_segments.push((sub, device_type.clone()));
+            }
         } else {
-            processable_segments.push(segment.clone());
+            processable_segments.push((segment.clone(), device_type.clone()));
         }
+    }
+    if use_dual_track {
+        processable_segments.sort_by(|a, b| a.0.start_timestamp_ms.total_cmp(&b.0.start_timestamp_ms));
     }
 
     let processable_count = processable_segments.len();
@@ -340,7 +414,7 @@ async fn run_retranscription<R: Runtime>(
     let mut all_transcripts: Vec<(String, f64, f64)> = Vec::new(); // (text, start_ms, end_ms)
     let mut total_confidence = 0.0f32;
 
-    for (i, segment) in processable_segments.iter().enumerate() {
+    for (i, (segment, device_type)) in processable_segments.iter().enumerate() {
         // Check for cancellation before each segment
         if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
             return Err(anyhow!("Retranscription cancelled"));
@@ -388,12 +462,16 @@ async fn run_retranscription<R: Runtime>(
         // Skip empty transcripts
         let trimmed = text.trim();
         if !trimmed.is_empty() {
+            let final_text = match device_type {
+                Some(dt) => format_labeled_transcript_for_mode(dt, trimmed, &speaker_label_mode),
+                None => text,
+            };
             debug!(
                 "Segment {}/{}: {:.1}s, conf={:.2}, text='{}'",
                 i + 1, processable_count, segment_duration_sec, conf,
-                if trimmed.len() > 80 { let mut end = 80; while !trimmed.is_char_boundary(end) { end -= 1; } &trimmed[..end] } else { trimmed }
+                if final_text.len() > 80 { let mut end = 80; while !final_text.is_char_boundary(end) { end -= 1; } &final_text[..end] } else { &final_text }
             );
-            all_transcripts.push((text, segment.start_timestamp_ms, segment.end_timestamp_ms));
+            all_transcripts.push((final_text, segment.start_timestamp_ms, segment.end_timestamp_ms));
             total_confidence += conf;
         } else {
             debug!("Segment {}/{}: {:.1}s — empty transcription", i + 1, processable_count, segment_duration_sec);

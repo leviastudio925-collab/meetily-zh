@@ -9,6 +9,8 @@ import Analytics from '@/lib/analytics';
 import { toast } from 'sonner';
 import { BetaFeatures, BetaFeatureKey, loadBetaFeatures, saveBetaFeatures } from '@/types/betaFeatures';
 
+export type SpeakerLabelMode = 'teacher_student' | 'me_other' | 'none';
+
 export interface OllamaModel {
   name: string;
   id: string;
@@ -60,6 +62,10 @@ interface ConfigContextType {
   // Language preference
   selectedLanguage: string;
   setSelectedLanguage: (lang: string) => void;
+
+  // Speaker label mode for dual-track transcription
+  speakerLabelMode: SpeakerLabelMode;
+  setSpeakerLabelMode: (mode: SpeakerLabelMode) => void;
 
   // UI preferences
   showConfidenceIndicator: boolean;
@@ -149,6 +155,17 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     return 'zh';
   });
 
+  // Speaker label mode state (localStorage + Rust sync)
+  const [speakerLabelMode, setSpeakerLabelMode] = useState<SpeakerLabelMode>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('speakerLabelMode');
+      if (saved === 'teacher_student' || saved === 'me_other' || saved === 'none') {
+        return saved;
+      }
+    }
+    return 'teacher_student';
+  });
+
   // UI preferences state
   const [showConfidenceIndicator, setShowConfidenceIndicator] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -226,6 +243,17 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
           console.error('[ConfigContext] Failed to sync language preference to Rust on startup:', err);
         });
     }
+  }, []);
+
+  // Sync speaker label mode to Rust on mount
+  useEffect(() => {
+    invoke('set_speaker_label_mode', { mode: speakerLabelMode })
+      .then(() => {
+        console.log('[ConfigContext] Synced speaker label mode to Rust on startup:', speakerLabelMode);
+      })
+      .catch(err => {
+        console.error('[ConfigContext] Failed to sync speaker label mode to Rust on startup:', err);
+      });
   }, []); 
 
   // Load model configuration on mount
@@ -489,6 +517,17 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  // Wrapper for setSpeakerLabelMode that persists to localStorage and syncs to Rust
+  const handleSetSpeakerLabelMode = useCallback((mode: SpeakerLabelMode) => {
+    setSpeakerLabelMode(mode);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('speakerLabelMode', mode);
+    }
+    invoke('set_speaker_label_mode', { mode }).catch(err =>
+      console.error('Failed to sync speaker label mode to Rust:', err)
+    );
+  }, []);
+
   const value: ConfigContextType = useMemo(() => ({
     modelConfig,
     setModelConfig,
@@ -503,6 +542,8 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     setSelectedDevices,
     selectedLanguage,
     setSelectedLanguage: handleSetSelectedLanguage,
+    speakerLabelMode,
+    setSpeakerLabelMode: handleSetSpeakerLabelMode,
     showConfidenceIndicator,
     toggleConfidenceIndicator,
     betaFeatures,
@@ -526,6 +567,8 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     selectedDevices,
     selectedLanguage,
     handleSetSelectedLanguage,
+    speakerLabelMode,
+    handleSetSpeakerLabelMode,
     showConfidenceIndicator,
     toggleConfidenceIndicator,
     betaFeatures,

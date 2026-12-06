@@ -41,7 +41,7 @@ impl IncrementalAudioSaver {
 
         Ok(Self {
             checkpoint_buffer: Vec::new(),
-            checkpoint_interval_samples: sample_rate as usize * 30, // 30 seconds
+            checkpoint_interval_samples: sample_rate as usize * 30 * 2, // 30 seconds of stereo (2 channels)
             checkpoint_count: 0,
             checkpoints_dir,
             meeting_folder,
@@ -92,15 +92,15 @@ impl IncrementalAudioSaver {
         let checkpoint_path = self.checkpoints_dir
             .join(format!("audio_chunk_{:03}.mp4", self.checkpoint_count));
 
-        // Encode and save checkpoint
+        // Encode and save checkpoint as dual-track stereo (Left = Microphone, Right = System)
         encode_single_audio(
             bytemuck::cast_slice(&audio_data),
             self.sample_rate,
-            1,  // mono
+            2,  // stereo
             &checkpoint_path
         )?;
 
-        let duration_seconds = audio_data.len() as f32 / self.sample_rate as f32;
+        let duration_seconds = audio_data.len() as f32 / (self.sample_rate as f32 * 2.0);
         self.checkpoint_count += 1;
 
         info!("Saved checkpoint {}: {:.2}s of audio ({} samples)",
@@ -431,10 +431,10 @@ mod tests {
             48000
         ).unwrap();
 
-        // Add 60 seconds worth of audio (should create 2 checkpoints)
-        for i in 0..120 {  // 120 chunks of 0.5s each
+        // Add 60 seconds worth of stereo audio (should create 2 checkpoints)
+        for i in 0..120 {  // 120 chunks of 0.5s each (stereo: 2 channels)
             let chunk = AudioChunk {
-                data: vec![0.5f32; 24000],  // 0.5s at 48kHz
+                data: vec![0.5f32; 48000],  // 0.5s at 48kHz stereo
                 sample_rate: 48000,
                 timestamp: i as f64 * 0.5,  // timestamp in seconds
                 chunk_id: i as u64,

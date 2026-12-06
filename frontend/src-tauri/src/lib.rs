@@ -250,6 +250,10 @@ mod onnx_runtime_tests {
 static LANGUAGE_PREFERENCE: std::sync::LazyLock<StdMutex<String>> =
     std::sync::LazyLock::new(|| StdMutex::new("auto-translate".to_string()));
 
+// Global speaker label mode storage ("teacher_student", "me_other", or "none")
+static SPEAKER_LABEL_MODE: std::sync::LazyLock<StdMutex<String>> =
+    std::sync::LazyLock::new(|| StdMutex::new("teacher_student".to_string()));
+
 #[derive(Debug, Deserialize)]
 struct RecordingArgs {
     save_path: String,
@@ -548,6 +552,28 @@ async fn set_language_preference(language: String) -> Result<(), String> {
 // Internal helper function to get language preference (for use within Rust code)
 pub fn get_language_preference_internal() -> Option<String> {
     LANGUAGE_PREFERENCE.lock().ok().map(|lang| lang.clone())
+}
+
+#[tauri::command]
+async fn set_speaker_label_mode(mode: String) -> Result<(), String> {
+    let normalized = match mode.as_str() {
+        "teacher_student" | "me_other" | "none" => mode,
+        _ => return Err(format!("Unsupported speaker label mode: {}", mode)),
+    };
+    let mut label_mode = SPEAKER_LABEL_MODE
+        .lock()
+        .map_err(|e| format!("Failed to set speaker label mode: {}", e))?;
+    log_info!("Setting speaker label mode to: {}", normalized);
+    *label_mode = normalized;
+    Ok(())
+}
+
+// Internal helper function to get speaker label mode (for use within Rust code)
+pub fn get_speaker_label_mode_internal() -> String {
+    SPEAKER_LABEL_MODE
+        .lock()
+        .map(|mode| mode.clone())
+        .unwrap_or_else(|_| "teacher_student".to_string())
 }
 
 pub fn run() {
@@ -895,6 +921,7 @@ pub fn run() {
             audio::recording_preferences::get_audio_backend_info,
             // Language preference commands
             set_language_preference,
+            set_speaker_label_mode,
             // Notification system commands
             notifications::commands::get_notification_settings,
             notifications::commands::set_notification_settings,

@@ -63,18 +63,39 @@ impl DecodedAudio {
             self.samples.clone()
         };
 
+        self.prepare_channel_for_whisper(mono_samples, progress_callback)
+    }
+
+    /// Split a 2-channel stereo recording into independent 16kHz tracks:
+    /// (left = microphone, right = system audio). Returns None for non-stereo files.
+    pub fn to_whisper_stereo_tracks(&self) -> Option<(Vec<f32>, Vec<f32>)> {
+        if self.channels != 2 {
+            return None;
+        }
+        let frames = self.samples.len() / 2;
+        let mut left = Vec::with_capacity(frames);
+        let mut right = Vec::with_capacity(frames);
+        for frame in self.samples.chunks_exact(2) {
+            left.push(frame[0]);
+            right.push(frame[1]);
+        }
+        let left_16k = self.prepare_channel_for_whisper(left, None);
+        let right_16k = self.prepare_channel_for_whisper(right, None);
+        Some((left_16k, right_16k))
+    }
+
+    fn prepare_channel_for_whisper(
+        &self,
+        channel_samples: Vec<f32>,
+        progress_callback: Option<ProgressCallback>,
+    ) -> Vec<f32> {
         // Step 1.5: Normalize samples to valid range (-1.0 to 1.0)
         // Some audio files may have samples slightly outside this range
-        let mono_samples = normalize_audio_samples(mono_samples);
+        let mono_samples = normalize_audio_samples(channel_samples);
 
         // Step 2: Resample to 16kHz if needed
         const WHISPER_SAMPLE_RATE: u32 = 16000;
         if self.sample_rate != WHISPER_SAMPLE_RATE {
-            // Large files are processed in chunks through the sinc resampler
-            // to keep memory bounded while preserving audio quality.
-            // Linear interpolation (fast_resample) was removed because it lacks
-            // an anti-aliasing filter, causing aliasing artifacts that make VAD
-            // miss ~99% of speech in long recordings.
             const LARGE_FILE_THRESHOLD: usize = 14_400_000;
 
             let mut resampled = if mono_samples.len() > LARGE_FILE_THRESHOLD {

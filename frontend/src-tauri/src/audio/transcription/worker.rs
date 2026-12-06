@@ -4,6 +4,7 @@
 
 use super::engine::TranscriptionEngine;
 use super::provider::TranscriptionError;
+use crate::audio::recording_state::DeviceType;
 use crate::audio::AudioChunk;
 use log::{debug, error, info, warn};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,45 @@ static SPEECH_DETECTED_EMITTED: AtomicBool = AtomicBool::new(false);
 /// Reset the speech detected flag for a new recording session
 pub fn reset_speech_detected_flag() {
     SPEECH_DETECTED_EMITTED.store(false, Ordering::SeqCst);
+}
+
+/// Map audio device role and configured speaker label mode to display speaker label.
+pub(crate) fn speaker_label_for_mode(device_type: &DeviceType, mode: &str) -> Option<&'static str> {
+    match mode {
+        "none" => None,
+        "me_other" => Some(match device_type {
+            DeviceType::Microphone => "[我]",
+            DeviceType::System => "[对方]",
+        }),
+        _ => Some(match device_type {
+            DeviceType::Microphone => "[教师]",
+            DeviceType::System => "[学生]",
+        }),
+    }
+}
+
+/// Map audio device role to display speaker label using the current global mode.
+pub(crate) fn speaker_label(device_type: &DeviceType) -> Option<&'static str> {
+    let mode = crate::get_speaker_label_mode_internal();
+    speaker_label_for_mode(device_type, &mode)
+}
+
+/// Prefix a non-empty transcript with its speaker role label for a given mode.
+pub(crate) fn format_labeled_transcript_for_mode(
+    device_type: &DeviceType,
+    transcript: &str,
+    mode: &str,
+) -> String {
+    match speaker_label_for_mode(device_type, mode) {
+        Some(label) => format!("{} {}", label, transcript),
+        None => transcript.to_string(),
+    }
+}
+
+/// Prefix a non-empty transcript with its speaker role label using the current global mode.
+pub(crate) fn format_labeled_transcript(device_type: &DeviceType, transcript: &str) -> String {
+    let mode = crate::get_speaker_label_mode_internal();
+    format_labeled_transcript_for_mode(device_type, transcript, &mode)
 }
 
 /// Returns true if the transcript text is non-trivial and should be emitted.
@@ -234,6 +274,7 @@ pub fn start_transcription_task<R: Runtime>(
 
                     let chunk_timestamp = chunk.timestamp;
                     let chunk_duration = chunk.data.len() as f64 / chunk.sample_rate as f64;
+                    let chunk_device_type = chunk.device_type.clone();
                     let processing_started = Instant::now();
 
                     if !engine_clone.is_model_loaded().await {
@@ -269,10 +310,11 @@ pub fn start_transcription_task<R: Runtime>(
 
                                     let sequence_id =
                                         SEQUENCE_COUNTER.fetch_add(1, Ordering::SeqCst);
+                                    let label = speaker_label(&chunk_device_type);
                                     let update = TranscriptUpdate {
-                                        text: transcript,
+                                        text: format_labeled_transcript(&chunk_device_type, &transcript),
                                         timestamp: format_current_timestamp(),
-                                        source: "Audio".to_string(),
+                                        source: label.unwrap_or("Audio").to_string(),
                                         sequence_id,
                                         chunk_start_time: chunk_timestamp,
                                         is_partial,
@@ -525,6 +567,34 @@ fn format_recording_time(seconds: f64) -> String {
         fn drops_empty_and_whitespace_only() {
             assert!(!should_emit_transcript(""));
             assert!(!should_emit_transcript("   "));
+        }
+
+        #[test]
+        fn labels_speaker_modes_for_microphone_and_system() {
+            assert_eq!(speaker_label_for_mode(&DeviceType::Microphone, "teacher_student"), Some("[教师]"));
+            assert_eq!(speaker_label_for_mode(&DeviceType::System, "teacher_student"), Some("[学生]"));
+            assert_eq!(
+                format_labeled_transcript_for_mode(&DeviceType::Microphone, "我们来看一下流程", "teacher_student"),
+                "[教师] 我们来看一下流程"
+            );
+            assert_eq!(
+                format_labeled_transcript_for_mode(&DeviceType::System, "好的老师", "teacher_student"),
+                "[学生] 好的老师"
+            );
+
+            assert_eq!(speaker_label_for_mode(&DeviceType::Microphone, "me_other"), Some("[我]"));
+            assert_eq!(speaker_label_for_mode(&DeviceType::System, "me_other"), Some("[对方]"));
+            assert_eq!(
+                format_labeled_transcript_for_mode(&DeviceType::Microphone, "你好", "me_other"),
+                "[我] 你好"
+            );
+
+            assert_eq!(speaker_label_for_mode(&DeviceType::Microphone, "none"), None);
+            assert_eq!(speaker_label_for_mode(&DeviceType::System, "none"), None);
+            assert_eq!(
+                format_labeled_transcript_for_mode(&DeviceType::System, "测试", "none"),
+                "测试"
+            );
         }
 
         #[test]

@@ -4,11 +4,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
-import { Eye, EyeOff, Lock, Unlock } from 'lucide-react';
+import { Eye, EyeOff, Lock, Unlock, Users } from 'lucide-react';
 import { ModelManager } from './WhisperModelManager';
 import { ParakeetModelManager } from './ParakeetModelManager';
 import { LanguageSelection } from './LanguageSelection';
-import { useConfig } from '@/contexts/ConfigContext';
+import { useConfig, SpeakerLabelMode } from '@/contexts/ConfigContext';
 
 
 export interface TranscriptModelProps {
@@ -24,7 +24,7 @@ export interface TranscriptSettingsProps {
 }
 
 export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelConfig, onModelSelect }: TranscriptSettingsProps) {
-    const { selectedLanguage, setSelectedLanguage } = useConfig();
+    const { selectedLanguage, setSelectedLanguage, speakerLabelMode, setSpeakerLabelMode } = useConfig();
     const [apiKey, setApiKey] = useState<string | null>(transcriptModelConfig.apiKey || null);
     const [showApiKey, setShowApiKey] = useState<boolean>(false);
     const [isApiKeyLocked, setIsApiKeyLocked] = useState<boolean>(true);
@@ -161,6 +161,31 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                             onLanguageChange={setSelectedLanguage}
                             provider={uiProvider}
                         />
+                    </div>
+
+                    <div className="p-4 bg-white rounded-lg border border-gray-200 shadow-sm mx-1 space-y-3">
+                        <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4 text-gray-600" />
+                            <h4 className="text-sm font-medium text-gray-900">
+                                说话人角色标签 (Speaker Labels)
+                            </h4>
+                        </div>
+                        <Select
+                            value={speakerLabelMode}
+                            onValueChange={(value) => setSpeakerLabelMode(value as SpeakerLabelMode)}
+                        >
+                            <SelectTrigger className="w-full focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                                <SelectValue placeholder="选择角色标签模式" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="teacher_student">教学模式：[教师] / [学生]（默认）</SelectItem>
+                                <SelectItem value="me_other">通用会议：[我] / [对方]</SelectItem>
+                                <SelectItem value="none">关闭角色标签（仅输出纯文本）</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-gray-500">
+                            基于双轨音频分流识别发言来源：麦克风（左声道）标记为前者，系统音频（右声道）标记为后者。实时转写与双轨录音重新转写均生效。
+                        </p>
                     </div>
 
                     {uiProvider === 'localWhisper' && (
