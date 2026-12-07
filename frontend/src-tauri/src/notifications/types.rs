@@ -131,8 +131,8 @@ impl Default for NotificationTimeout {
 impl Notification {
     pub fn recording_started(meeting_name: Option<String>) -> Self {
         let body = match meeting_name {
-            Some(name) => format!("Recording started for meeting: {}", name),
-            None => "Recording has started. Please inform others in the meeting that you are recording.".to_string(),
+            Some(name) => format!("会议“{}”已开始录音。", name),
+            None => "录音已开始。请告知其他参会者，本次会议正在录音。".to_string(),
         };
 
         Notification::new("Meetily", body, NotificationType::RecordingStarted)
@@ -143,7 +143,7 @@ impl Notification {
     pub fn recording_stopped() -> Self {
         Notification::new(
             "Meetily",
-            "Recording has been stopped and saved",
+            "录音已停止并保存。",
             NotificationType::RecordingStopped
         )
         .with_priority(NotificationPriority::Normal)
@@ -153,7 +153,7 @@ impl Notification {
     pub fn recording_paused() -> Self {
         Notification::new(
             "Meetily",
-            "Recording has been paused",
+            "录音已暂停。",
             NotificationType::RecordingPaused
         )
         .with_priority(NotificationPriority::Normal)
@@ -163,7 +163,7 @@ impl Notification {
     pub fn recording_resumed() -> Self {
         Notification::new(
             "Meetily",
-            "Recording has been resumed",
+            "已继续录音。",
             NotificationType::RecordingResumed
         )
         .with_priority(NotificationPriority::Normal)
@@ -172,8 +172,8 @@ impl Notification {
 
     pub fn transcription_complete(file_path: Option<String>) -> Self {
         let body = match file_path {
-            Some(path) => format!("Transcription completed and saved to: {}", path),
-            None => "Transcription has been completed".to_string(),
+            Some(path) => format!("转写完成，文件已保存至：{}", path),
+            None => "转写已完成。".to_string(),
         };
 
         Notification::new("Meetily", body, NotificationType::TranscriptionComplete)
@@ -183,8 +183,8 @@ impl Notification {
 
     pub fn meeting_reminder(minutes_until: u64, meeting_title: Option<String>) -> Self {
         let body = match meeting_title {
-            Some(title) => format!("Meeting '{}' starts in {} minutes", title, minutes_until),
-            None => format!("Meeting starts in {} minutes", minutes_until),
+            Some(title) => format!("会议“{}”将在 {} 分钟后开始。", title, minutes_until),
+            None => format!("会议将在 {} 分钟后开始。", minutes_until),
         };
 
         Notification::new("Meetily", body, NotificationType::MeetingReminder(minutes_until))
@@ -195,7 +195,7 @@ impl Notification {
     pub fn system_error(error: impl Into<String>) -> Self {
         let error_string = error.into();
         Notification::new(
-            "Meetily Error",
+            "Meetily 错误",
             error_string.clone(),
             NotificationType::SystemError(error_string)
         )
@@ -206,7 +206,7 @@ impl Notification {
     pub fn test_notification() -> Self {
         Notification::new(
             "Meetily",
-            "This is a test notification to verify the system is working correctly",
+            "这是一条测试通知，用于确认系统通知可以正常显示。",
             NotificationType::Test
         )
         .with_priority(NotificationPriority::Normal)
@@ -216,7 +216,30 @@ impl Notification {
 
 #[cfg(test)]
 mod tests {
-    use super::NotificationType;
+    use super::{Notification, NotificationType};
+
+    #[test]
+    fn recording_notice_keeps_the_meeting_name_and_unnamed_consent_reminder() {
+        let named = Notification::recording_started(Some("Design 评审".into()));
+        assert_eq!(named.body, "会议“Design 评审”已开始录音。");
+        let unnamed = Notification::recording_started(None);
+        assert!(unnamed.body.contains("请告知其他参会者"));
+    }
+
+    #[test]
+    fn translated_notifications_preserve_paths_reminder_times_and_error_details() {
+        let path = r"C:\示例\Project A.txt";
+        assert_eq!(
+            Notification::transcription_complete(Some(path.into())).body,
+            format!("转写完成，文件已保存至：{path}")
+        );
+        let reminder = Notification::meeting_reminder(15, Some("Design 评审".into()));
+        assert_eq!(reminder.body, "会议“Design 评审”将在 15 分钟后开始。");
+        assert!(matches!(reminder.notification_type, NotificationType::MeetingReminder(15)));
+        let error = Notification::system_error("sample error");
+        assert_eq!(error.title, "Meetily 错误");
+        assert_eq!(error.body, "sample error");
+    }
 
     #[test]
     fn system_error_log_label_omits_payload() {
