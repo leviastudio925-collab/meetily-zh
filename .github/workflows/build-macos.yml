@@ -1,6 +1,9 @@
 name: "Build and Test - macOS"
 
 on:
+  push:
+    tags:
+      - 'mac-v*'
   workflow_dispatch:
     inputs:
       build-type:
@@ -15,7 +18,7 @@ on:
         description: 'Sign the build'
         required: true
         type: boolean
-        default: true
+        default: false
       upload-artifacts:
         description: 'Upload build artifacts'
         required: true
@@ -44,13 +47,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get version from tauri.conf.json
+      - name: Determine build version
         id: get-version
         shell: bash
         run: |
           VERSION=$(grep -o '"version": "[^"]*"' frontend/src-tauri/tauri.conf.json | cut -d'"' -f4)
+          if [[ "${{ github.ref }}" == refs/tags/mac-v* ]]; then
+            TAG_VERSION=$(echo "${{ github.ref_name }}" | sed -nE 's/^mac-v([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p')
+            if [[ -n "$TAG_VERSION" ]]; then
+              VERSION="$TAG_VERSION"
+            fi
+          fi
           echo "Application version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          CONFIG_PATH="${RUNNER_TEMP}/tauri.macos-version.conf.json"
+          printf '{"version":"%s"}\n' "$VERSION" > "$CONFIG_PATH"
+          echo "config-args=--config ${CONFIG_PATH}" >> "$GITHUB_OUTPUT"
 
       - name: Determine build profile
         id: build-profile
@@ -179,7 +191,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         with:
           projectPath: frontend
-          args: --target aarch64-apple-darwin ${{ steps.build-profile.outputs.args }}
+          args: --target aarch64-apple-darwin ${{ steps.build-profile.outputs.args }} ${{ steps.get-version.outputs.config-args }}
 
       - name: Build Tauri app (unsigned)
         if: ${{ github.event.inputs.sign-build != 'true' }}
@@ -197,7 +209,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         with:
           projectPath: frontend
-          args: --target aarch64-apple-darwin ${{ steps.build-profile.outputs.args }}
+          args: --target aarch64-apple-darwin ${{ steps.build-profile.outputs.args }} ${{ steps.get-version.outputs.config-args }}
 
       - name: Verify build artifacts
         run: |
@@ -243,7 +255,7 @@ jobs:
           fi
 
       - name: Upload artifacts
-        if: ${{ github.event.inputs.upload-artifacts == 'true' }}
+        if: ${{ github.event.inputs.upload-artifacts != 'false' }}
         uses: actions/upload-artifact@v4
         with:
           name: meetily-macos-aarch64-${{ steps.build-profile.outputs.profile }}-${{ steps.get-version.outputs.version }}
@@ -253,6 +265,23 @@ jobs:
             target/aarch64-apple-darwin/${{ steps.build-profile.outputs.profile }}/bundle/macos/*.app.tar.gz
             target/aarch64-apple-darwin/${{ steps.build-profile.outputs.profile }}/bundle/macos/*.app.tar.gz.sig
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/mac-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### macOS (Apple Silicon) 安装说明
+            本版本为无 Apple 开发者公证的 ad-hoc 签名构建，下载 `.dmg` 并将 `meetily.app` 拖入「应用程序」后，如首次打开提示“无法验证开发者”或“已损坏”，请在终端执行以下命令后重新打开：
+            ```bash
+            xattr -cr /Applications/meetily.app
+            ```
+            首次录音时请在「系统设置 → 隐私与安全性」授予**麦克风**与**屏幕录制与系统音频录制**权限。
+          files: |
+            target/aarch64-apple-darwin/${{ steps.build-profile.outputs.profile }}/bundle/dmg/*.dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Generate build summary
         run: |
