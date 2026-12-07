@@ -7,14 +7,22 @@ on:
       - '.github/workflows/publish-artifact-release.yml'
   workflow_dispatch:
     inputs:
-      run_id:
-        description: 'Workflow Run ID'
+      win_run_id:
+        description: 'Windows Workflow Run ID'
         required: true
-        default: '47094670464'
+        default: '47797147300'
+      mac_run_id:
+        description: 'macOS Workflow Run ID'
+        required: true
+        default: '47797147764'
       tag_name:
-        description: 'Release Tag Name'
+        description: 'Unified Release Tag Name'
         required: true
-        default: 'win-v0.5.0-zh'
+        default: 'v0.5.3-zh'
+      version:
+        description: 'Display Version'
+        required: true
+        default: '0.5.3'
 
 jobs:
   publish:
@@ -23,32 +31,54 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Download artifact and publish Release
+      - name: Download Windows & macOS artifacts and publish unified Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.event.inputs.run_id || '47094670464' }}
-          TAG_NAME: ${{ github.event.inputs.tag_name || 'win-v0.5.0-zh' }}
+          WIN_RUN_ID: ${{ github.event.inputs.win_run_id || '47797147300' }}
+          MAC_RUN_ID: ${{ github.event.inputs.mac_run_id || '47797147764' }}
+          TAG_NAME: ${{ github.event.inputs.tag_name || 'v0.5.3-zh' }}
+          VERSION: ${{ github.event.inputs.version || '0.5.3' }}
         run: |
-          mkdir -p dist_artifacts
-          gh run download "$RUN_ID" --repo "${{ github.repository }}" --dir dist_artifacts
-          find dist_artifacts -type f \( -name "*.exe" -o -name "*.msi" \) -exec mv -t . {} +
-          ls -lh *.exe *.msi
+          mkdir -p dist_win dist_mac release_assets
+          gh run download "$WIN_RUN_ID" --repo "${{ github.repository }}" --dir dist_win
+          gh run download "$MAC_RUN_ID" --repo "${{ github.repository }}" --dir dist_mac
 
-          cat << 'EOF' > release_notes.md
-          ## Meetily 0.5.0 简体中文增强版 (Windows x64 / Vulkan GPU 加速)
+          find dist_win -type f \( -name "*.exe" -o -name "*.msi" \) -exec mv -t release_assets {} +
+          find dist_mac -type f -name "*.dmg" -exec mv -t release_assets {} +
+          ls -lh release_assets/
 
-          基于官方 [Zackriya-Solutions/meetily](https://github.com/Zackriya-Solutions/meetily) `v0.5.0` 构建：
-          - **Whisper 强制简体中文转写**：选择简体中文（`zh`）时自动注入 `以下是普通话的句子。` 引导词，解决默认输出繁体中文的问题（同时支持 `繁體中文 (zh-Hant)`）。
-          - **新增转写语言设置**：在「设置 → 转写」页直接提供转写语言下拉选项，默认简体中文。
-          - **核心界面汉化**：汉化侧边栏、设置导航、常规设置及转写设置界面。
-          - **内置 Vulkan GPU 加速**：支持 NVIDIA/AMD/Intel 显卡加速推理，无缝兼容原有 `com.meetily.ai` 数据目录与已下载模型。
+          cat << EOF > release_notes.md
+          ### 📦 安装包说明
+
+          #### Windows (x64)
+          - **通用版（Vulkan）**：\`meetily_${VERSION}_x64-setup.exe\` / \`.msi\` — 体积小，支持 Intel / AMD / NVIDIA 显卡，推荐大多数用户使用。
+          - **NVIDIA 加速版（CUDA）**：\`meetily_${VERSION}_x64-cuda-setup.exe\` / \`.msi\` — 内置 CUDA 运行时，适用于 NVIDIA RTX 20/30/40/50 系列显卡，转写与本地推理更快。
+
+          #### macOS (Apple Silicon, M1/M2/M3/M4)
+          - **安装包**：\`meetily_${VERSION}_aarch64.dmg\`
+          - 本版本为无 Apple 开发者公证的 ad-hoc 签名构建，下载 \`.dmg\` 并将 \`meetily.app\` 拖入「应用程序」后，如首次打开提示“无法验证开发者”或“已损坏”，请在终端执行以下命令后重新打开：
+            \`\`\`bash
+            xattr -cr /Applications/meetily.app
+            \`\`\`
+          - 首次录音时请在「系统设置 → 隐私与安全性」授予**麦克风**与**屏幕录制与系统音频录制**权限。
+
+          ---
+          ### 📝 本版更新
+          - 补全系统托盘菜单与桌面通知的简体中文文案（合入 PR #1）。
+          - 合并 Windows（Vulkan + CUDA）与 macOS（Apple Silicon）安装包至同一 Release。
           EOF
 
           if gh release view "$TAG_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" *.exe *.msi --clobber --repo "${{ github.repository }}"
-          else
-            gh release create "$TAG_NAME" *.exe *.msi \
+            gh release upload "$TAG_NAME" release_assets/* --clobber --repo "${{ github.repository }}"
+            gh release edit "$TAG_NAME" \
               --repo "${{ github.repository }}" \
-              --title "Meetily 0.5.0 简体中文增强版 (Windows x64)" \
-              --notes-file release_notes.md
+              --title "Meetily v${VERSION} 简体中文版 (Windows + macOS)" \
+              --notes-file release_notes.md \
+              --latest
+          else
+            gh release create "$TAG_NAME" release_assets/* \
+              --repo "${{ github.repository }}" \
+              --title "Meetily v${VERSION} 简体中文版 (Windows + macOS)" \
+              --notes-file release_notes.md \
+              --latest
           fi
