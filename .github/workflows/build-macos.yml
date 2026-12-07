@@ -4,6 +4,28 @@ on:
   push:
     tags:
       - 'mac-v*'
+  workflow_call:
+    inputs:
+      build-type:
+        description: 'Build type'
+        required: false
+        type: string
+        default: release
+      sign-build:
+        description: 'Sign the build'
+        required: false
+        type: boolean
+        default: false
+      upload-artifacts:
+        description: 'Upload build artifacts'
+        required: false
+        type: boolean
+        default: true
+      version-override:
+        description: 'Explicit application version override (e.g. 0.5.4)'
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       build-type:
@@ -52,8 +74,10 @@ jobs:
         shell: bash
         run: |
           VERSION=$(grep -o '"version": "[^"]*"' frontend/src-tauri/tauri.conf.json | cut -d'"' -f4)
-          if [[ "${{ github.ref }}" == refs/tags/mac-v* ]]; then
-            TAG_VERSION=$(echo "${{ github.ref_name }}" | sed -nE 's/^mac-v([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p')
+          if [[ -n "${{ inputs.version-override }}" ]]; then
+            VERSION="${{ inputs.version-override }}"
+          elif [[ "${{ github.ref }}" == refs/tags/mac-v* || "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_VERSION=$(echo "${{ github.ref_name }}" | sed -nE 's/^(mac-)?v([0-9]+\.[0-9]+\.[0-9]+).*$/\2/p')
             if [[ -n "$TAG_VERSION" ]]; then
               VERSION="$TAG_VERSION"
             fi
@@ -267,7 +291,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/mac-v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mac-v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
