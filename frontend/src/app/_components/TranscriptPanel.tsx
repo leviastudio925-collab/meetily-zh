@@ -47,7 +47,7 @@ export function TranscriptPanel({
   );
 
   return (
-    <div ref={transcriptContainerRef} className="w-full border-r border-gray-200 bg-white flex flex-col overflow-y-auto">
+    <div ref={transcriptContainerRef} className="w-full border-r border-gray-200 flex flex-col overflow-y-auto">
       {/* Title area - Sticky header */}
       {transcripts?.length > 0 && (
         <div className="sticky top-0 z-10 bg-white p-4 border-gray-200">

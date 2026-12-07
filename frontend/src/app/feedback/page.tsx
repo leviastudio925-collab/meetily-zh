@@ -51,7 +51,7 @@ export default function FeedbackPage() {
   const router = useRouter();
 
   return (
-    <div className="h-screen overflow-y-auto bg-gray-50">
+    <div className="h-screen overflow-y-auto">
       <div className="mx-auto w-full max-w-6xl px-8 py-8">
         <button
           type="button"

@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { motion } from 'framer-motion';
 import { TranscriptSettings } from '@/components/TranscriptSettings';
 import { RecordingSettings } from '@/components/RecordingSettings';
+import { AppearanceSettings } from '@/components/AppearanceSettings';
 import { PreferenceSettings } from '@/components/PreferenceSettings';
 import { SummaryModelSettings } from '@/components/SummaryModelSettings';
 import { BetaSettings } from '@/components/BetaSettings';
@@ -63,7 +64,7 @@ export default function SettingsPage() {
   }, [activeTab]);
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col">
+    <div className="h-screen flex flex-col">
       {/* Fixed Header */}
       <div className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200">
         <div className="max-w-6xl mx-auto px-8 py-6">
@@ -110,6 +111,7 @@ export default function SettingsPage() {
             </TabsList>
 
             <TabsContent value="general">
+              <AppearanceSettings />
               <PreferenceSettings />
             </TabsContent>
             <TabsContent value="recording">
