@@ -67,6 +67,15 @@ export async function fetchAudioDevices(): Promise<AudioDevice[]> {
   return devices;
 }
 
+// Older saved selections can produce a native repair message when recording starts.
+export function savedDeviceRepairMessage(message: string): string | undefined {
+  const match = /^Your saved (audio|microphone|system-audio) selection needs updating\. Choose a device in Recording Settings\.$/.exec(message);
+  if (!match) return undefined;
+
+  const role = match[1] === 'microphone' ? '麦克风' : match[1] === 'system-audio' ? '系统音频' : '音频';
+  return `之前保存的${role}设备需要重新选择。请在录音设置中选择设备。`;
+}
+
 export function cachedDeviceLabel(id: string): string {
   return labelCache.get(id) ?? id;
 }

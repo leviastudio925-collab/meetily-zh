@@ -6,6 +6,10 @@ pub struct TemplateSection {
     /// Section title (e.g., "Summary", "Action Items")
     pub title: String,
 
+    /// Optional section title for the UI preview. Generation uses the original title.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_title: Option<String>,
+
     /// Instruction for the LLM on what to extract/include
     pub instruction: String,
 
@@ -121,6 +125,7 @@ mod tests {
             sections: vec![
                 TemplateSection {
                     title: "Summary".to_string(),
+                    display_title: None,
                     instruction: "Provide a summary".to_string(),
                     format: "paragraph".to_string(),
                     item_format: None,
@@ -151,6 +156,7 @@ mod tests {
             sections: vec![
                 TemplateSection {
                     title: "Test".to_string(),
+                    display_title: None,
                     instruction: "Test".to_string(),
                     format: "invalid".to_string(),
                     item_format: None,

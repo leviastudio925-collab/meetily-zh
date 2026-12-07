@@ -1,62 +1,73 @@
  {
-      "name": "Psychiatric Session Note (SOAP + AI Hybrid)",
-      "description": "AI-assisted psychiatric progress note template based on SOAP, with clinical metadata and AI summary.",
+      "name": "精神科诊疗记录（SOAP 与 AI 辅助摘要）",
+      "description": "基于 SOAP 的精神科病程记录模板，包含就诊基本信息和 AI 辅助摘要。",
       "sections": [
         {
           "title": "Session Metadata",
+          "display_title": "就诊基本信息",
           "instruction": "Patient initials/ID, session date, provider, session type, duration (HIPAA-sensitive)",
           "format": "string"
         },
         {
           "title": "AI Session Summary",
+          "display_title": "AI 诊疗摘要",
           "instruction": "One-line takeaway and one-paragraph executive summary (AI-generated). Include confidence score.",
           "format": "paragraph"
         },
         {
           "title": "Subjective (S)",
+          "display_title": "主观资料（S）",
           "instruction": "Patient's self-reported mood, symptoms, sleep, appetite, stressors",
           "format": "paragraph"
         },
         {
           "title": "Objective (O)",
+          "display_title": "客观资料（O）",
           "instruction": "Observable findings: affect, speech, behavior, orientation, vitals if relevant",
           "format": "paragraph"
         },
         {
           "title": "Assessment (A)",
+          "display_title": "评估（A）",
           "instruction": "Diagnostic impression, risk assessment (SI/HI), progress vs treatment goals",
           "format": "paragraph"
         },
         {
           "title": "Plan (P)",
+          "display_title": "诊疗计划（P）",
           "instruction": "Interventions, medication changes, referrals, therapy tasks and follow-up",
           "format": "list",
           "item_format": "| **Intervention** | **Owner** | **Frequency** | **Follow-up Date** |\n| --- | --- | --- | --- |"
         },
         {
           "title": "Medications",
+          "display_title": "用药情况",
           "instruction": "Current medications, doses, changes, and rationale",
           "format": "list",
           "item_format": "| **Medication** | **Dose** | **Route** | **Start/Change Date** |\n| --- | --- | --- | --- |"
         },
         {
           "title": "Diagnoses (DSM/ICD)",
+          "display_title": "诊断（DSM/ICD）",
           "instruction": "List diagnostic codes and working diagnosis",
           "format": "list",
           "item_format": "| **Code** | **System** | **Diagnosis** |\n| --- | --- | --- |"
         },
         {
           "title": "Safety & Risk Management",
+          "display_title": "安全与风险管理",
           "instruction": "Safety plan, emergency contacts, hospitalization considerations",
           "format": "paragraph"
         },
         {
           "title": "Next Appointment",
+          "display_title": "下次就诊安排",
           "instruction": "Date, time and modality of next session",
           "format": "string"
         },
         {
           "title": "Audit Trail",
+          "display_title": "审核记录",
           "instruction": "Human review flag, reviewer name and timestamp, AI version",
           "format": "paragraph"
         }

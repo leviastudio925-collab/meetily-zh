@@ -35,7 +35,7 @@ impl RetranscriptionGuard {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
         {
-            return Err("Retranscription already in progress".to_string());
+            return Err("已有会议正在重新转写".to_string());
         }
         Ok(RetranscriptionGuard)
     }
@@ -168,7 +168,7 @@ fn find_audio_file(folder: &Path) -> Result<PathBuf> {
         }
     }
 
-    Err(anyhow!("No audio file found in: {}", folder.display()))
+    Err(anyhow!("在此文件夹中找不到音频文件：{}", folder.display()))
 }
 
 /// Internal function to run retranscription
@@ -192,11 +192,11 @@ async fn run_retranscription<R: Runtime>(
     );
 
     // Emit progress: decoding
-    emit_progress(&app, &meeting_id, "decoding", 5, "Decoding audio file...");
+    emit_progress(&app, &meeting_id, "decoding", 5, "正在解码音频文件…");
 
     // Check for cancellation
     if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-        return Err(anyhow!("Retranscription cancelled"));
+        return Err(anyhow!("重新转写已取消"));
     }
 
     // Decode the audio file (CPU-intensive, run in blocking task)
@@ -213,11 +213,11 @@ async fn run_retranscription<R: Runtime>(
         duration_seconds, decoded.sample_rate, decoded.channels
     );
 
-    emit_progress(&app, &meeting_id, "decoding", 15, "Converting audio format...");
+    emit_progress(&app, &meeting_id, "decoding", 15, "正在转换音频格式…");
 
     // Check for cancellation
     if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-        return Err(anyhow!("Retranscription cancelled"));
+        return Err(anyhow!("重新转写已取消"));
     }
 
     let speaker_label_mode = crate::get_speaker_label_mode_internal();
@@ -242,9 +242,9 @@ async fn run_retranscription<R: Runtime>(
                 sys_samples.len()
             );
 
-            emit_progress(&app, &meeting_id, "vad", 20, "Detecting speech segments (dual-track)...");
+            emit_progress(&app, &meeting_id, "vad", 20, "正在检测双轨音频中的语音片段…");
             if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-                return Err(anyhow!("Retranscription cancelled"));
+                return Err(anyhow!("重新转写已取消"));
             }
 
             tokio::task::spawn_blocking(move || -> Result<Vec<(crate::audio::vad::SpeechSegment, Option<DeviceType>)>> {
@@ -258,7 +258,7 @@ async fn run_retranscription<R: Runtime>(
                             &meeting_id_for_vad,
                             "vad",
                             overall_progress,
-                            &format!("Detecting mic speech... {}% ({} found)", vad_progress, segments_found),
+                            &format!("正在检测麦克风语音：{}%（已找到 {} 段）", vad_progress, segments_found),
                         );
                         !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
                     },
@@ -273,7 +273,7 @@ async fn run_retranscription<R: Runtime>(
                             &meeting_id_for_vad,
                             "vad",
                             overall_progress,
-                            &format!("Detecting system speech... {}% ({} found)", vad_progress, segments_found),
+                            &format!("正在检测系统音频中的语音：{}%（已找到 {} 段）", vad_progress, segments_found),
                         );
                         !RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst)
                     },
@@ -300,9 +300,9 @@ async fn run_retranscription<R: Runtime>(
             .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
             info!("Converted to 16kHz mono format: {} samples", audio_samples.len());
 
-            emit_progress(&app, &meeting_id, "vad", 20, "Detecting speech segments...");
+            emit_progress(&app, &meeting_id, "vad", 20, "正在检测语音片段…");
             if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-                return Err(anyhow!("Retranscription cancelled"));
+                return Err(anyhow!("重新转写已取消"));
             }
 
             let mono_segments = tokio::task::spawn_blocking(move || {
@@ -317,7 +317,7 @@ async fn run_retranscription<R: Runtime>(
                             &meeting_id_for_vad,
                             "vad",
                             overall_progress,
-                            &format!("Detecting speech segments... {}% ({} found)", vad_progress, segments_found),
+                            &format!("正在检测语音片段：{}%（已找到 {} 段）", vad_progress, segments_found),
                         );
 
                         // Return false to cancel if cancellation requested
@@ -363,10 +363,10 @@ async fn run_retranscription<R: Runtime>(
 
     if total_segments == 0 {
         warn!("No speech detected in audio");
-        return Err(anyhow!("No speech detected in audio file"));
+        return Err(anyhow!("音频文件中未检测到语音"));
     }
 
-    emit_progress(&app, &meeting_id, "transcribing", 25, "Loading transcription engine...");
+    emit_progress(&app, &meeting_id, "transcribing", 25, "正在加载转写引擎…");
 
     // Initialize the appropriate engine once (not per-segment)
     let whisper_engine = if !use_parakeet {
@@ -417,7 +417,7 @@ async fn run_retranscription<R: Runtime>(
     for (i, (segment, device_type)) in processable_segments.iter().enumerate() {
         // Check for cancellation before each segment
         if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-            return Err(anyhow!("Retranscription cancelled"));
+            return Err(anyhow!("重新转写已取消"));
         }
 
         // Calculate progress (25% to 80% range for transcription)
@@ -429,7 +429,7 @@ async fn run_retranscription<R: Runtime>(
             "transcribing",
             progress,
             &format!(
-                "Transcribing segment {} of {} ({:.1}s)...",
+                "正在转写第 {}/{} 段（{:.1} 秒）…",
                 i + 1,
                 processable_count,
                 segment_duration_sec
@@ -448,14 +448,14 @@ async fn run_retranscription<R: Runtime>(
             let text = engine
                 .transcribe_audio(segment.samples.clone())
                 .await
-                .map_err(|e| anyhow!("Parakeet transcription failed on segment {}: {}", i, e))?;
+                .map_err(|e| anyhow!("Parakeet 转写片段 {} 时失败：{}", i, e))?;
             (text, 0.9f32)
         } else {
             let engine = whisper_engine.as_ref().unwrap();
             let (text, conf, _) = engine
                 .transcribe_audio_with_confidence(segment.samples.clone(), language.clone())
                 .await
-                .map_err(|e| anyhow!("Whisper transcription failed on segment {}: {}", i, e))?;
+                .map_err(|e| anyhow!("Whisper 转写片段 {} 时失败：{}", i, e))?;
             (text, conf)
         };
 
@@ -492,10 +492,10 @@ async fn run_retranscription<R: Runtime>(
 
     // Check for cancellation
     if RETRANSCRIPTION_CANCELLED.load(Ordering::SeqCst) {
-        return Err(anyhow!("Retranscription cancelled"));
+        return Err(anyhow!("重新转写已取消"));
     }
 
-    emit_progress(&app, &meeting_id, "saving", 80, "Saving transcripts...");
+    emit_progress(&app, &meeting_id, "saving", 80, "正在保存转写文本…");
 
     // Create transcript segments with proper timestamps from VAD
     let segments = create_transcript_segments(&all_transcripts);
@@ -545,7 +545,7 @@ async fn run_retranscription<R: Runtime>(
     );
 
     // Write updated transcripts.json and metadata.json to the meeting folder
-    emit_progress(&app, &meeting_id, "saving", 90, "Writing transcript files...");
+    emit_progress(&app, &meeting_id, "saving", 90, "正在写入转写文件…");
 
     if let Err(e) = write_transcripts_json(&folder_path, &segments) {
         warn!("Failed to write transcripts.json: {}", e);
@@ -567,7 +567,7 @@ async fn run_retranscription<R: Runtime>(
         warn!("Failed to update metadata.json: {}", e);
     }
 
-    emit_progress(&app, &meeting_id, "complete", 100, "Retranscription complete");
+    emit_progress(&app, &meeting_id, "complete", 100, "重新转写完成");
 
     Ok(RetranscriptionResult {
         meeting_id,
@@ -643,7 +643,7 @@ async fn get_or_init_whisper<R: Runtime>(
                     }
                     Err(load_err) => {
                         error!("Failed to load Whisper model '{}': {}", target_model, load_err);
-                        Err(anyhow!("Failed to load Whisper model '{}': {}", target_model, load_err))
+                        Err(anyhow!("无法加载 Whisper 模型“{}”：{}", target_model, load_err))
                     }
                 }
             } else {
@@ -745,7 +745,7 @@ async fn get_or_init_parakeet<R: Runtime>(
                     }
                     Err(load_err) => {
                         error!("Failed to load Parakeet model '{}': {}", target_model, load_err);
-                        Err(anyhow!("Failed to load Parakeet model '{}': {}", target_model, load_err))
+                        Err(anyhow!("无法加载 Parakeet 模型“{}”：{}", target_model, load_err))
                     }
                 }
             } else {
@@ -867,7 +867,7 @@ pub async fn start_retranscription_command<R: Runtime>(
 
     // Check if retranscription is already in progress (guard will be acquired in start_retranscription)
     if RETRANSCRIPTION_IN_PROGRESS.load(Ordering::SeqCst) {
-        return Err("Retranscription already in progress".to_string());
+        return Err("已有会议正在重新转写".to_string());
     }
 
     // Clone values for the spawned task
@@ -894,14 +894,14 @@ pub async fn start_retranscription_command<R: Runtime>(
 
     Ok(RetranscriptionStarted {
         meeting_id,
-        message: "Retranscription started".to_string(),
+        message: "已开始重新转写".to_string(),
     })
 }
 
 #[tauri::command]
 pub async fn cancel_retranscription_command() -> Result<(), String> {
     if !is_retranscription_in_progress() {
-        return Err("No retranscription in progress".to_string());
+        return Err("当前没有正在重新转写的会议".to_string());
     }
     cancel_retranscription();
     Ok(())
@@ -1066,7 +1066,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let result = find_audio_file(dir.path());
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("No audio file found"));
+        assert!(result.unwrap_err().to_string().contains("找不到音频文件"));
     }
 
     #[test]

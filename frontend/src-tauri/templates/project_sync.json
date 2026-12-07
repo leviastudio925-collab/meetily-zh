@@ -1,48 +1,56 @@
 {
-  "name": "Project Sync / Status Update",
-  "description": "Weekly or bi-weekly project status meeting focusing on milestones and risks.",
+  "name": "项目进度会",
+  "description": "适用于每周或每两周召开的项目例会，重点跟进里程碑和项目风险。",
   "sections": [
     {
       "title": "Meeting Date & Time",
+      "display_title": "会议日期和时间",
       "instruction": "Date, start/end time, facilitator name",
       "format": "string"
     },
     {
       "title": "Attendees",
+      "display_title": "参会人员",
       "instruction": "List attendees and their roles",
       "format": "list"
     },
     {
       "title": "Milestones & Status",
+      "display_title": "里程碑与状态",
       "instruction": "Current milestones with status and estimated completion date",
       "format": "list",
       "item_format": "| **Milestone** | **Status** | **ETA** |\n| --- | --- | --- |"
     },
     {
       "title": "Progress Summary",
+      "display_title": "进展概况",
       "instruction": "Short paragraph summarizing progress since last sync meeting",
       "format": "paragraph"
     },
     {
       "title": "Top Risks & Mitigations",
+      "display_title": "主要风险与应对措施",
       "instruction": "List top risks with impact level, mitigation plan, and owner",
       "format": "list",
       "item_format": "| **Risk** | **Impact** | **Mitigation** | **Owner** |\n| --- | --- | --- | --- |"
     },
     {
       "title": "Key Decisions",
+      "display_title": "关键决策",
       "instruction": "Decisions made in this meeting with rationale and timestamp",
       "format": "list",
       "item_format": "| **Decision** | **Rationale** | **Timestamp** |\n| --- | --- | --- |"
     },
     {
       "title": "Action Items",
+      "display_title": "待办事项",
       "instruction": "Tasks with owners, due dates, priority, and status",
       "format": "list",
       "item_format": "| **Owner** | **Task** | **Due Date** | **Priority** | **Status** |\n| --- | --- | --- | --- | --- |"
     },
     {
       "title": "Related Documents",
+      "display_title": "相关文档",
       "instruction": "Links to relevant documents, tickets, or designs discussed",
       "format": "list",
       "item_format": "| **Document Title** | **URL** | **Type** |\n| --- | --- | --- |"

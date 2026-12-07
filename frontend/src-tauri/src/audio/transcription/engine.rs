@@ -396,18 +396,18 @@ pub async fn get_or_init_whisper<R: Runtime>(
                 }
                 crate::whisper_engine::ModelStatus::Missing => {
                     return Err(format!(
-                        "Model '{}' is not downloaded. Please download it first from the settings.",
+                        "尚未下载模型“{}”，请先在设置中下载。",
                         model_to_load
                     ));
                 }
                 crate::whisper_engine::ModelStatus::Downloading { progress } => {
-                    return Err(format!("Model '{}' is currently downloading ({}%). Please wait for it to complete.", model_to_load, progress));
+                    return Err(format!("正在下载模型“{}”（{}%），请等待下载完成。", model_to_load, progress));
                 }
                 crate::whisper_engine::ModelStatus::Error(ref err) => {
-                    return Err(format!("Model '{}' has an error: {}. Please check the model or try downloading it again.", model_to_load, err));
+                    return Err(format!("模型“{}”出错：{}。请检查模型或重新下载。", model_to_load, err));
                 }
                 crate::whisper_engine::ModelStatus::Corrupted { .. } => {
-                    return Err(format!("Model '{}' is corrupted. Please delete it and download again from the settings.", model_to_load));
+                    return Err(format!("模型“{}”已损坏，请在设置中删除后重新下载。", model_to_load));
                 }
             }
         }
@@ -425,7 +425,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
                 );
                 engine.load_model(&fallback_model.name).await.map_err(|e| {
                     format!(
-                        "Failed to load fallback model '{}': {}",
+                        "无法加载备用模型“{}”：{}",
                         fallback_model.name, e
                     )
                 })?;
@@ -434,7 +434,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
                     fallback_model.name
                 );
             } else {
-                return Err(format!("Model '{}' is not supported and no other models are available. Please download a model from the settings.", model_to_load));
+                return Err(format!("不支持模型“{}”，且没有其他可用模型。请在设置中下载模型。", model_to_load));
             }
         }
     }

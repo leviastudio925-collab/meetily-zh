@@ -51,7 +51,7 @@ for (const result of ['stopped', 'already_stopping', 'not_active']) {
     if (result === 'stopped') expect(postprocess).toHaveBeenCalledWith(true);
     else expect(postprocess).not.toHaveBeenCalled();
     expect(initiate).toHaveBeenCalledTimes(result === 'stopped' ? 1 : 0);
-    expect(JSON.stringify(renderer!.toJSON())).not.toContain('Processing recording...');
+    expect(JSON.stringify(renderer!.toJSON())).not.toContain('正在处理录音');
   });
 }
 
@@ -77,19 +77,22 @@ test('owner completion waits for the native stop and preserves errors', async ()
   }
 });
 
-for (const message of [
-  'Your saved audio selection needs updating. Choose a device in Recording Settings.',
-  'Your saved microphone selection needs updating. Choose a device in Recording Settings.',
-  'Your saved system-audio selection needs updating. Choose a device in Recording Settings.',
+for (const [nativeRole, displayRole] of [
+  ['audio', '音频'],
+  ['microphone', '麦克风'],
+  ['system-audio', '系统音频'],
 ]) {
-  test(`Start preserves migration repair guidance: ${message}`, async () => {
+  test(`Start localizes migration repair guidance for ${nativeRole}`, async () => {
+    const message = `Your saved ${nativeRole} selection needs updating. Choose a device in Recording Settings.`;
     await act(async () => {
       renderer = create(<RecordingControls isRecording={false} barHeights={[]} onRecordingStop={() => {}}
         onRecordingStart={() => { throw new Error(message); }} onTranscriptReceived={() => {}}
         isRecordingDisabled={false} isParentProcessing={false} />);
     });
     await act(async () => { renderer!.root.findAllByType('button')[0].props.onClick(); });
-    expect(JSON.stringify(renderer!.toJSON())).toContain(message);
+    const rendered = JSON.stringify(renderer!.toJSON());
+    expect(rendered).toContain(`之前保存的${displayRole}设备需要重新选择。请在录音设置中选择设备。`);
+    expect(rendered).not.toContain(message);
   });
 }
 
@@ -104,7 +107,7 @@ test('global stopping keeps the processing indicator after a losing Stop', async
   await act(async () => { renderer!.root.findAllByType('button')[1].props.onClick(); });
   globalStopping = true;
   await act(async () => { renderer!.update(<RecordingControls {...props} />); });
-  expect(JSON.stringify(renderer!.toJSON())).toContain('Processing recording...');
+  expect(JSON.stringify(renderer!.toJSON())).toContain('正在处理录音');
   expect(postprocess).not.toHaveBeenCalled();
   globalStopping = false;
 });

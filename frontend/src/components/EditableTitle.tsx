@@ -21,12 +21,6 @@ export const EditableTitle: React.FC<EditableTitleProps> = ({
 }) => {
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      onFinishEditing();
-    }
-  };
-
   // Auto-resize textarea height based on content
   useEffect(() => {
     if (titleInputRef.current && isEditing) {
@@ -43,7 +37,7 @@ export const EditableTitle: React.FC<EditableTitleProps> = ({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onFinishEditing}
         onKeyDown={(e) => {
-          // Allow Enter for new line only with Shift key
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             onFinishEditing();
@@ -67,7 +61,7 @@ export const EditableTitle: React.FC<EditableTitleProps> = ({
         <button 
           onClick={onStartEditing}
           className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1 hover:bg-gray-100 rounded"
-          title="Edit section title"
+          title="编辑章节标题"
         >
           <svg 
             xmlns="http://www.w3.org/2000/svg" 
@@ -87,7 +81,7 @@ export const EditableTitle: React.FC<EditableTitleProps> = ({
           <button 
             onClick={onDelete}
             className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1 hover:bg-gray-100 rounded text-red-600"
-            title="Delete section"
+            title="删除章节"
           >
             <svg 
               xmlns="http://www.w3.org/2000/svg" 

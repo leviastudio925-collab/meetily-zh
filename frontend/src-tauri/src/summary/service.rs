@@ -814,6 +814,7 @@ mod tests {
             description: "Test template".to_string(),
             sections: vec![crate::summary::templates::TemplateSection {
                 title: section_title.to_string(),
+                display_title: None,
                 instruction: "Summarize this section".to_string(),
                 format: "paragraph".to_string(),
                 item_format: None,

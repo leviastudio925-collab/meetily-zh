@@ -1,6 +1,9 @@
+import { languageDisplayName } from './language-display';
+
 export interface LanguageOption {
   code: string;
   label: string;
+  englishLabel: string;
 }
 
 /**
@@ -39,7 +42,7 @@ export const LANGUAGE_OPTIONS: LanguageOption[] = [
   { code: 'no', label: 'Norwegian' },
   { code: 'ro', label: 'Romanian' },
   { code: 'uk', label: 'Ukrainian' },
-];
+].map(({ code, label }) => ({ code, label: languageDisplayName(code), englishLabel: label }));
 
 export const AUTO_VALUE = '__auto__' as const;
 

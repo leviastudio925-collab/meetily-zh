@@ -15,6 +15,9 @@ import {
 } from '../lib/whisper';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
+const accuracyLabels = { High: '高', Good: '良好', Decent: '一般' };
+const speedLabels = { Slow: '较慢', Medium: '中等', Fast: '快', 'Very Fast': '很快' };
+
 interface ModelManagerProps {
   selectedModel?: string;
   onModelSelect?: (modelName: string) => void;
@@ -118,8 +121,8 @@ export function ModelManager({
           progressThrottleRef.current.delete(modelName);
           toast.info(
             model.status === 'Available'
-              ? `${getDisplayName(modelName)} download completed before cancellation`
-              : `${getDisplayName(modelName)} download cancelled`,
+              ? `${getDisplayName(modelName)} 在取消前已完成下载`
+              : `已取消下载 ${getDisplayName(modelName)}`,
             { duration: 3000 }
           );
           return;
@@ -173,9 +176,9 @@ export function ModelManager({
         setInitialized(true);
       } catch (err) {
         console.error('Failed to initialize Whisper:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load models');
-        toast.error('Failed to load transcription models', {
-          description: err instanceof Error ? err.message : 'Unknown error',
+        setError(err instanceof Error ? err.message : '加载模型失败');
+        toast.error('加载转写模型失败', {
+          description: err instanceof Error ? err.message : '未知错误',
           duration: 5000
         });
       } finally {
@@ -250,8 +253,8 @@ export function ModelManager({
           // Clean up throttle data
           progressThrottleRef.current.delete(modelName);
 
-          toast.success(`${getModelIcon(model?.accuracy || 'Good')} ${displayName} ready!`, {
-            description: 'Model downloaded and ready to use',
+          toast.success(`${getModelIcon(model?.accuracy || 'Good')} ${displayName} 已就绪`, {
+            description: '模型已下载，可以开始使用。',
             duration: 4000
           });
 
@@ -291,11 +294,11 @@ export function ModelManager({
           // Clean up throttle data
           progressThrottleRef.current.delete(modelName);
 
-          toast.error(`Failed to download ${displayName}`, {
+          toast.error(`下载 ${displayName} 失败`, {
             description: error,
             duration: 6000,
             action: {
-              label: 'Retry',
+              label: '重试',
               onClick: () => downloadModel(modelName)
             }
           });
@@ -337,8 +340,8 @@ export function ModelManager({
       const outcome = await WhisperAPI.cancelDownload(modelName);
       if (outcome === 'pending') {
         reconcileCancellation(modelName);
-        toast.info(`Cancelling ${displayName}...`, {
-          description: 'The download is still shutting down. Retry will be available when cleanup completes.',
+        toast.info(`正在取消 ${displayName}…`, {
+          description: '下载仍在停止中，清理完成后可重试。',
           duration: 4000
         });
         return;
@@ -349,8 +352,8 @@ export function ModelManager({
       reconcileCancellation(modelName);
     } catch (err) {
       console.error('Failed to cancel download:', err);
-      toast.error('Failed to cancel download', {
-        description: err instanceof Error ? err.message : 'Unknown error',
+      toast.error('取消下载失败', {
+        description: err instanceof Error ? err.message : '未知错误',
         duration: 4000
       });
     }
@@ -374,8 +377,8 @@ export function ModelManager({
         )
       );
 
-      toast.info(`Downloading ${displayName}...`, {
-        description: 'This may take a few minutes',
+      toast.info(`正在下载 ${displayName}…`, {
+        description: '这可能需要几分钟',
         duration: 5000
       });
 
@@ -388,7 +391,7 @@ export function ModelManager({
         return newSet;
       });
 
-      const errorMessage = err instanceof Error ? err.message : 'Download failed';
+      const errorMessage = err instanceof Error ? err.message : '下载失败';
       setModels(prev =>
         prev.map(model =>
           model.name === modelName ? { ...model, status: { Error: errorMessage } } : model
@@ -409,7 +412,7 @@ export function ModelManager({
     }
 
     const displayName = getDisplayName(modelName);
-    toast.success(`Switched to ${displayName}`, {
+    toast.success(`已切换到 ${displayName}`, {
       duration: 3000
     });
   };
@@ -424,8 +427,8 @@ export function ModelManager({
       const modelList = await WhisperAPI.getAvailableModels();
       setModels(modelList);
 
-      toast.success(`${displayName} deleted`, {
-        description: 'Model removed to free up space',
+      toast.success(`已删除 ${displayName}`, {
+        description: '已移除模型以释放空间',
         duration: 3000
       });
 
@@ -435,8 +438,8 @@ export function ModelManager({
       }
     } catch (err) {
       console.error('Failed to delete model:', err);
-      toast.error(`Failed to delete ${displayName}`, {
-        description: err instanceof Error ? err.message : 'Delete failed',
+      toast.error(`删除 ${displayName} 失败`, {
+        description: err instanceof Error ? err.message : '删除失败',
         duration: 4000
       });
     }
@@ -444,9 +447,9 @@ export function ModelManager({
 
   const getDisplayName = (modelName: string): string => {
     const modelNameMapping: { [key: string]: string } = {
-      "small": "Small",
-      "medium-q5_0": "Medium",
-      "large-v3-q5_0": "Large V3 Compressed",
+      "small": "小型",
+      "medium-q5_0": "中型",
+      "large-v3-q5_0": "Large V3 压缩版",
       "large-v3-turbo": "Large V3 Turbo",
       "large-v3": "Large V3"
     };
@@ -473,7 +476,7 @@ export function ModelManager({
   if (error) {
     return (
       <div className={`bg-red-50 border border-red-200 rounded-lg p-4 ${className}`}>
-        <p className="text-sm text-red-800">Failed to load models</p>
+        <p className="text-sm text-red-800">加载模型失败</p>
         <p className="text-xs text-red-600 mt-1">{error}</p>
       </div>
     );
@@ -663,11 +666,11 @@ function ModelCard({
               </span>
               <span className="flex items-center space-x-1">
                 <span>🎯</span>
-                <span>{model.accuracy} accuracy</span>
+                <span>准确率：{accuracyLabels[model.accuracy]}</span>
               </span>
               <span className="flex items-center space-x-1">
                 <span>⚡</span>
-                <span>{model.speed} processing</span>
+                <span>处理速度：{speedLabels[model.speed]}</span>
               </span>
             </div>
           </div>
@@ -800,7 +803,7 @@ function ModelCard({
                   {formatFileSize(model.size_mb * downloadProgress / 100)} / {formatFileSize(model.size_mb)}
                 </>
               ) : (
-                'Downloading...'
+                '正在下载…'
               )}
             </p>
           </motion.div>

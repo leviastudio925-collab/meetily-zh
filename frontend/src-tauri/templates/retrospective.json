@@ -1,43 +1,50 @@
 {
-      "name": "Retrospective (Agile)",
-      "description": "Sprint retrospective template for continuous improvement.",
+      "name": "敏捷迭代回顾",
+      "description": "回顾本次迭代，梳理值得延续的做法和下一轮的改进方向。",
       "sections": [
         {
           "title": "Sprint",
+          "display_title": "迭代信息",
           "instruction": "Sprint name/number and date range",
           "format": "string"
         },
         {
           "title": "Attendance",
+          "display_title": "参会人员",
           "instruction": "List of participants",
           "format": "list"
         },
         {
           "title": "Start Doing",
+          "display_title": "开始尝试的做法",
           "instruction": "Actions or experiments to start next sprint",
           "format": "list",
           "item_format": "| **Idea** | **Proposer** |\n| --- | --- |"
         },
         {
           "title": "Stop Doing",
+          "display_title": "应当停止的做法",
           "instruction": "Practices to stop",
           "format": "list",
           "item_format": "| **Practice** | **Reason** |\n| --- | --- |"
         },
         {
           "title": "Continue Doing",
+          "display_title": "值得延续的做法",
           "instruction": "Practices to continue",
           "format": "list",
           "item_format": "| **Practice** | **Notes** |\n| --- | --- |"
         },
         {
           "title": "Action Items",
+          "display_title": "待办事项",
           "instruction": "Concrete experiments with owners and success metrics",
           "format": "list",
           "item_format": "| **Owner** | **Task** | **Due Date** | **Success Metric** |\n| --- | --- | --- | --- |"
         },
         {
           "title": "Notes & Votes",
+          "display_title": "备注与投票结果",
           "instruction": "Summary and top-voted items",
           "format": "paragraph"
         }

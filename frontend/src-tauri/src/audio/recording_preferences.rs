@@ -611,7 +611,7 @@ pub async fn get_audio_backend_info() -> Result<Vec<BackendInfo>, String> {
         Ok(vec![BackendInfo {
             id: "screencapturekit".to_string(),
             name: "ScreenCaptureKit".to_string(),
-            description: "Default system audio capture".to_string(),
+            description: "使用默认方式采集系统音频".to_string(),
         }])
     }
 }

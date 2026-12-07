@@ -227,8 +227,9 @@ mod tests {
         assert!(template.is_ok());
 
         let template = template.unwrap();
-        assert_eq!(template.name, "Daily Standup");
-        assert!(!template.sections.is_empty());
+        assert_eq!(template.name, "每日站会");
+        assert_eq!(template.sections[0].display_title.as_deref(), Some("日期"));
+        assert!(template.to_markdown_structure().contains("**Date**"));
     }
 
     #[test]

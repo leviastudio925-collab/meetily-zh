@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { languageDisplayName } from '@/lib/language-display';
 import { Globe } from 'lucide-react';
 import Analytics from '@/lib/analytics';
 import { toast } from 'sonner';
@@ -155,7 +156,7 @@ export function LanguageSelection({
       });
 
       // Show success toast
-      const languageName = selectedLang?.name || languageCode;
+      const languageName = selectedLang ? languageDisplayName(languageCode) : languageCode;
       toast.success("转写语言已保存", {
         description: `语音转写语言已设为 ${languageName}`
       });
@@ -170,16 +171,16 @@ export function LanguageSelection({
   };
 
   // Find the selected language name for display
-  const selectedLanguageName = LANGUAGES.find(
-    lang => lang.code === selectedLanguage
-  )?.name || '简体中文 (Simplified Chinese)';
+  const selectedLanguageName = LANGUAGES.some(lang => lang.code === selectedLanguage)
+    ? languageDisplayName(selectedLanguage)
+    : '简体中文';
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Globe className="h-4 w-4 text-gray-600" />
-          <h4 className="text-sm font-medium text-gray-900">转写语言 (Transcription Language)</h4>
+          <h4 className="text-sm font-medium text-gray-900">转写语言</h4>
         </div>
       </div>
 
@@ -192,7 +193,7 @@ export function LanguageSelection({
         >
           {availableLanguages.map((language) => (
             <option key={language.code} value={language.code}>
-              {language.name}
+              {languageDisplayName(language.code)}
               {language.code !== 'auto' && language.code !== 'auto-translate' && ` (${language.code})`}
             </option>
           ))}
@@ -202,7 +203,7 @@ export function LanguageSelection({
         {isParakeet && (
           <div className="p-2 bg-amber-50 border border-amber-200 rounded text-amber-800">
             <p className="font-medium">ℹ️ Parakeet 语言限制</p>
-            <p className="mt-1 text-xs">Parakeet 仅支持英文/部分欧洲语言且不支持手动指定中文。识别中文请切换到上方的 Local Whisper 模型。</p>
+            <p className="mt-1 text-xs">Parakeet 仅支持英文/部分欧洲语言且不支持手动指定中文。识别中文请切换到上方的本地 Whisper 模型。</p>
           </div>
         )}
 

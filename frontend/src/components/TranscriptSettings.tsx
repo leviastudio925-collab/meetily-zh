@@ -107,7 +107,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                 <div className="space-y-4 pb-6">
                     <div>
                         <Label className="block text-sm font-medium text-gray-700 mb-1">
-                            转写引擎与模型 (Transcript Model)
+                            转写引擎与模型
                         </Label>
                         <div className="flex space-x-2 mx-1">
                             <Select
@@ -125,7 +125,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="parakeet">⚡ Parakeet（实时快速 / 仅支持英文）</SelectItem>
-                                    <SelectItem value="localWhisper">🏠 Local Whisper（高精度 / 推荐中文使用）</SelectItem>
+                                    <SelectItem value="localWhisper">🏠 本地 Whisper（精度高，推荐用于中文）</SelectItem>
                                     {/* <SelectItem value="deepgram">☁️ Deepgram (Backup)</SelectItem>
                                     <SelectItem value="elevenLabs">☁️ ElevenLabs</SelectItem>
                                     <SelectItem value="groq">☁️ Groq</SelectItem>
@@ -167,7 +167,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                         <div className="flex items-center gap-2">
                             <Users className="h-4 w-4 text-gray-600" />
                             <h4 className="text-sm font-medium text-gray-900">
-                                说话人角色标签 (Speaker Labels)
+                                说话人角色标签
                             </h4>
                         </div>
                         <Select
@@ -212,7 +212,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                     {requiresApiKey && (
                         <div>
                             <Label className="block text-sm font-medium text-gray-700 mb-1">
-                                API Key
+                                API 密钥
                             </Label>
                             <div className="relative mx-1">
                                 <Input
@@ -223,7 +223,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                                     onChange={(e) => setApiKey(e.target.value)}
                                     disabled={isApiKeyLocked}
                                     onClick={handleInputClick}
-                                    placeholder="Enter your API key"
+                                    placeholder="输入 API 密钥"
                                 />
                                 {isApiKeyLocked && (
                                     <div
@@ -239,7 +239,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                                         onClick={() => setIsApiKeyLocked(!isApiKeyLocked)}
                                         className={`transition-colors duration-200 ${isLockButtonVibrating ? 'animate-vibrate text-red-500' : ''
                                             }`}
-                                        title={isApiKeyLocked ? "Unlock to edit" : "Lock to prevent editing"}
+                                        title={isApiKeyLocked ? "解锁以编辑" : "锁定以防止编辑"}
                                     >
                                         {isApiKeyLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                                     </Button>

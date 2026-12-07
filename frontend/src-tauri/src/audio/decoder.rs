@@ -235,7 +235,7 @@ fn chunked_resample_with_progress(
             }
             callback(
                 progress_pct as u32,
-                &format!("Resampling audio: {:.0}%", progress_pct),
+                &format!("正在重采样音频：{:.0}%", progress_pct),
             );
         }
     }
@@ -330,7 +330,7 @@ fn convert_to_wav_with_ffmpeg(
     );
 
     if let Some(cb) = progress_callback {
-        cb(0, "Converting audio format with FFmpeg...");
+        cb(0, "正在使用 FFmpeg 转换音频格式…");
     }
 
     let input_str = input_path
@@ -398,7 +398,7 @@ fn convert_to_wav_with_ffmpeg(
     }
 
     if let Some(cb) = progress_callback {
-        cb(100, "FFmpeg conversion complete");
+        cb(100, "FFmpeg 音频转换完成");
     }
 
     info!(
@@ -443,7 +443,7 @@ pub fn decode_audio_file_with_progress(
 
     // Open the file (use decode_path which may be the temp WAV)
     let file = std::fs::File::open(decode_path.as_ref())
-        .map_err(|e| anyhow!("Failed to open audio file '{}': {}", decode_path.display(), e))?;
+        .map_err(|e| anyhow!("无法打开音频文件“{}”：{}", decode_path.display(), e))?;
 
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
@@ -461,7 +461,7 @@ pub fn decode_audio_file_with_progress(
             &FormatOptions::default(),
             &MetadataOptions::default(),
         )
-        .map_err(|e| anyhow!("Failed to probe audio format: {}", e))?;
+        .map_err(|e| anyhow!("无法识别音频格式：{}", e))?;
 
     let mut format = probed.format;
 
@@ -572,7 +572,7 @@ pub fn decode_audio_file_with_progress(
                     let current_progress = ((all_samples.len() as f64 / expected as f64) * 100.0) as u32;
                     if current_progress >= last_progress + 10 && current_progress <= 100 {
                         last_progress = current_progress;
-                        callback(current_progress, &format!("Decoding audio: {}%", current_progress));
+                        callback(current_progress, &format!("正在解码音频：{}%", current_progress));
                     }
                 }
             }
@@ -585,11 +585,11 @@ pub fn decode_audio_file_with_progress(
 
     // Ensure we report 100% completion
     if let Some(callback) = &progress_callback {
-        callback(100, "Decoding complete");
+        callback(100, "解码完成");
     }
 
     if all_samples.is_empty() {
-        return Err(anyhow!("No audio samples decoded from file"));
+        return Err(anyhow!("未能从文件中解码出音频数据"));
     }
 
     let total_frames = all_samples.len() / channels as usize;
