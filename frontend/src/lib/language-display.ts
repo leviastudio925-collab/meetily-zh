@@ -8,6 +8,12 @@ export function languageDisplayName(code: string): string {
     case 'zh': return '简体中文';
     case 'zh-Hant':
     case 'zh-tw': return '繁体中文';
-    default: return chineseNames.of(code) ?? code;
+    default:
+      try {
+        return chineseNames.of(code) ?? code;
+      } catch (error) {
+        if (error instanceof RangeError) return code;
+        throw error;
+      }
   }
 }

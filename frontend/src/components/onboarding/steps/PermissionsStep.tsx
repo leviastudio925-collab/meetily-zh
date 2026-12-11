@@ -32,7 +32,7 @@ export function PermissionsStep() {
       try {
         await invoke('open_system_settings');
       } catch {
-        alert('请在“系统偏好设置 > 安全性与隐私 > 麦克风”中启用麦克风访问权限');
+        alert('请在“系统设置 > 隐私与安全性 > 麦克风”中启用麦克风访问权限');
       }
       return;
     }
