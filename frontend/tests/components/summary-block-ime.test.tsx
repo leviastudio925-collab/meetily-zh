@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { BlockComponent } from '../../src/components/AISummary/Block';
 
 test('confirming an IME candidate keeps the current summary block intact', () => {
-  const split = mock(() => {});
+  const split = mock((_id: string, _next: string, _type: string, _previous?: string) => {});
   const preventDefault = mock(() => {});
   const noop = () => {};
   const block = { id: 'one', type: 'text', content: '会议', color: 'gray' };
