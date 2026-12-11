@@ -9,18 +9,6 @@ type Preferences = { mode: Mode; tint: string | null };
 const defaults: Preferences = { mode: 'system', tint: null };
 const storageKey = 'meetily.appearance.v1';
 
-function loadPreferences(): Preferences {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
-    return {
-      mode: saved?.mode === 'light' || saved?.mode === 'dark' ? saved.mode : 'system',
-      tint: typeof saved?.tint === 'string' && /^#[\da-f]{6}$/i.test(saved.tint) ? saved.tint : null,
-    };
-  } catch {
-    return defaults;
-  }
-}
-
 type Appearance = Preferences & {
   resolved: 'light' | 'dark';
   change: (patch: Partial<Preferences>) => void;
@@ -42,7 +30,12 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   const resolved = prefs.mode === 'system' ? (systemDark ? 'dark' : 'light') : prefs.mode;
 
   useEffect(() => {
-    setPrefs(loadPreferences());
+    const root = document.documentElement;
+    const mode = root.dataset.appearanceMode;
+    setPrefs({
+      mode: mode === 'light' || mode === 'dark' ? mode : 'system',
+      tint: root.style.getPropertyValue('--appearance-tint') || null,
+    });
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const sync = () => setSystemDark(media.matches);
     sync();
@@ -55,10 +48,10 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     if (!ready) return;
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
-    root.style.colorScheme = resolved;
+    root.dataset.appearanceMode = prefs.mode;
     if (prefs.tint) root.style.setProperty('--appearance-tint', prefs.tint);
     else root.style.removeProperty('--appearance-tint');
-  }, [ready, resolved, prefs.tint]);
+  }, [ready, resolved, prefs.mode, prefs.tint]);
 
   useEffect(() => {
     if (!ready) return;

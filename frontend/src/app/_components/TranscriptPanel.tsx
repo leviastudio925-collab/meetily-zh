@@ -50,7 +50,7 @@ export function TranscriptPanel({
     <div ref={transcriptContainerRef} className="w-full border-r border-gray-200 flex flex-col overflow-y-auto">
       {/* Title area - Sticky header */}
       {transcripts?.length > 0 && (
-        <div className="sticky top-0 z-10 bg-white p-4 border-gray-200">
+        <div className="appearance-canvas sticky top-0 z-10 p-4 border-gray-200">
           <div className="flex flex-col space-y-3">
             <div className="flex flex-col space-y-2">
               <div className="flex justify-center items-center space-x-2">

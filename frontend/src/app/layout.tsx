@@ -237,7 +237,12 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        {/* This local script must run before the body is painted. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/appearance-init.js"></script>
+      </head>
       <body className={`${sourceSans3.variable} font-sans antialiased`}>
         <AppearanceProvider>
           <AnalyticsProvider>
