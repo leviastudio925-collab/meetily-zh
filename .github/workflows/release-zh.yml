@@ -1,0 +1,115 @@
+name: "Release - Windows & macOS (zh)"
+
+on:
+  push:
+    tags:
+      - 'v*-zh'
+  workflow_dispatch:
+    inputs:
+      gpu-backend:
+        description: 'Windows GPU backend to build (vulkan, cuda, or both)'
+        required: false
+        type: choice
+        options:
+          - both
+          - vulkan
+          - cuda
+        default: both
+
+concurrency:
+  group: release-zh-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Determine Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get-version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version
+        id: get-version
+        shell: bash
+        run: |
+          VERSION=$(grep -o '"version": "[^"]*"' frontend/src-tauri/tauri.conf.json | cut -d'"' -f4)
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_VERSION=$(echo "${{ github.ref_name }}" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p')
+            if [[ -n "$TAG_VERSION" ]]; then
+              VERSION="$TAG_VERSION"
+            fi
+          fi
+          echo "Release version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Build Windows (Vulkan + CUDA)
+    needs: prepare
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      build-type: release
+      sign-build: false
+      upload-artifacts: true
+      gpu-backend: ${{ github.event.inputs.gpu-backend || 'both' }}
+      version-override: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  build-macos:
+    name: Build macOS (Apple Silicon)
+    needs: prepare
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      build-type: release
+      sign-build: false
+      upload-artifacts: true
+      version-override: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
+
+  publish-release:
+    name: Publish Unified GitHub Release
+    needs: [prepare, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows & macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: meetily-*-release-${{ needs.prepare.outputs.version }}
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify collected installers
+        shell: bash
+        run: |
+          echo "=== Collected Release Assets ==="
+          ls -lh release-assets/
+
+      - name: Publish Unified GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Meetily v${{ needs.prepare.outputs.version }} 简体中文版 (Windows + macOS)
+          generate_release_notes: true
+          body: |
+            ### 📦 安装包说明
+
+            #### Windows (x64)
+            - **通用版（Vulkan）**：`meetily_${{ needs.prepare.outputs.version }}_x64-setup.exe` / `.msi` — 体积小，支持 Intel / AMD / NVIDIA 显卡，推荐大多数用户使用。
+            - **NVIDIA 加速版（CUDA）**：`meetily_${{ needs.prepare.outputs.version }}_x64-cuda-setup.exe` / `.msi` — 内置 CUDA 运行时，适用于 NVIDIA RTX 20/30/40/50 系列显卡，转写与本地推理更快。
+
+            #### macOS (Apple Silicon, M1/M2/M3/M4)
+            - **安装包**：`meetily_${{ needs.prepare.outputs.version }}_aarch64.dmg`
+            - 本版本为无 Apple 开发者公证的 ad-hoc 签名构建，下载 `.dmg` 并将 `meetily.app` 拖入「应用程序」后，如首次打开提示“无法验证开发者”或“已损坏”，请在终端执行以下命令后重新打开：
+              ```bash
+              xattr -cr /Applications/meetily.app
+              ```
+            - 首次录音时请在「系统设置 → 隐私与安全性」授予**麦克风**与**屏幕录制与系统音频录制**权限。
+          files: |
+            release-assets/*.exe
+            release-assets/*.msi
+            release-assets/*.dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
