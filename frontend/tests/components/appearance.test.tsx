@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppearanceProvider } from '../../src/contexts/AppearanceContext';
 import { AppearanceSettings } from '../../src/components/AppearanceSettings';
@@ -15,8 +17,10 @@ test('appearance follows the system, respects manual mode, and restores the sele
       setItem: (key: string, value: string) => values.set(key, value),
     },
     document: { documentElement: {
+      dataset: {} as Record<string, string>,
       classList: { toggle: (_name: string, enabled: boolean) => { dark = enabled; } },
       style: {
+        getPropertyValue: (key: string) => properties.get(key) ?? '',
         setProperty: (key: string, value: string) => properties.set(key, value),
         removeProperty: (key: string) => properties.delete(key),
       },
@@ -24,7 +28,15 @@ test('appearance follows the system, respects manual mode, and restores the sele
   };
   const originals = Object.getOwnPropertyDescriptors(globalThis);
   let view: ReactTestRenderer | undefined;
-  const mount = () => act(() => { view = create(<AppearanceProvider><AppearanceSettings /></AppearanceProvider>); });
+  const initScript = readFileSync(new URL('../../public/appearance-init.js', import.meta.url), 'utf8');
+  const mount = () => {
+    // Each page load starts with a fresh root, then runs the blocking head script before React.
+    properties.clear();
+    globals.document.documentElement.dataset = {};
+    dark = false;
+    runInNewContext(initScript, { ...globals, matchMedia: globals.window.matchMedia });
+    return act(() => { view = create(<AppearanceProvider><AppearanceSettings /></AppearanceProvider>); });
+  };
   const choose = (mode: string) => act(() => view!.root.findByProps({ value: mode }).props.onChange());
   const system = (matches: boolean) => act(() => {
     media.matches = matches;
