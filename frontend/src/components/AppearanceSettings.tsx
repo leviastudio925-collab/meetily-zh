@@ -39,7 +39,7 @@ export function AppearanceSettings() {
         <div className="flex flex-wrap items-center gap-2">
           {colors.map(([label, value]) => (
             <button type="button" key={label} title={label} aria-label={label} aria-pressed={tint === value}
-              className="appearance-swatch" style={{ backgroundColor: value ?? 'var(--appearance-base)' }}
+              className="appearance-swatch" style={{ backgroundColor: value ?? 'var(--appearance-base)', color: value ? '#111827' : undefined }}
               onClick={() => change({ tint: value })}>
               {tint === value && <Check size={16} aria-hidden="true" />}
             </button>
