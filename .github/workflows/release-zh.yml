@@ -47,6 +47,8 @@ jobs:
   build-windows:
     name: Build Windows (Vulkan + CUDA)
     needs: prepare
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-windows.yml
     with:
       build-type: release
@@ -59,6 +61,8 @@ jobs:
   build-macos:
     name: Build macOS (Apple Silicon)
     needs: prepare
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-macos.yml
     with:
       build-type: release
