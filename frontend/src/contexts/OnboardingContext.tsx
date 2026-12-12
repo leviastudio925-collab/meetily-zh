@@ -535,7 +535,14 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       // Propagate startup failures even if the native command could not emit an event.
       const requests: Promise<unknown>[] = [];
       if (shouldStartParakeet) {
-        requests.push(invoke('parakeet_download_model', { modelName: PARAKEET_MODEL }));
+        requests.push(
+          invoke('parakeet_download_model', { modelName: PARAKEET_MODEL }).catch(err => {
+            if (String(err).includes('Download already in progress')) {
+              return; // The active download event stream owns the UI state.
+            }
+            throw err;
+          })
+        );
       }
       if (shouldStartSummary && summaryModel) {
         requests.push(requestSummaryModelDownload(summaryModel));

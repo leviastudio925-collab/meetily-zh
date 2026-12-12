@@ -58,6 +58,14 @@ test('appearance follows the system, respects manual mode, and restores the sele
     await mount();
     expect(dark).toBe(false);
     expect(properties.get('--appearance-tint')).toBe('#799cc0');
+    // Fallback: if the blocking head script did not run, saved preferences are still restored.
+    await act(() => view!.unmount());
+    properties.clear();
+    globals.document.documentElement.dataset = {};
+    dark = false;
+    await act(() => { view = create(<AppearanceProvider><AppearanceSettings /></AppearanceProvider>); });
+    expect(dark).toBe(false);
+    expect(properties.get('--appearance-tint')).toBe('#799cc0');
     await choose('system');
     expect(dark).toBe(true);
     await act(() => view!.root.findByProps({ 'aria-label': '默认' }).props.onClick());

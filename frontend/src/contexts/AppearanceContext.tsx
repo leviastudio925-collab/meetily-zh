@@ -8,6 +8,19 @@ type Mode = 'system' | 'light' | 'dark';
 type Preferences = { mode: Mode; tint: string | null };
 const defaults: Preferences = { mode: 'system', tint: null };
 const storageKey = 'meetily.appearance.v1';
+const hexColorPattern = /^#[0-9a-f]{6}$/i;
+
+function loadStoredPreferences(): Preferences {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    return {
+      mode: saved?.mode === 'light' || saved?.mode === 'dark' ? saved.mode : 'system',
+      tint: typeof saved?.tint === 'string' && hexColorPattern.test(saved.tint) ? saved.tint : null,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 type Appearance = Preferences & {
   resolved: 'light' | 'dark';
@@ -32,10 +45,16 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     const root = document.documentElement;
     const mode = root.dataset.appearanceMode;
-    setPrefs({
-      mode: mode === 'light' || mode === 'dark' ? mode : 'system',
-      tint: root.style.getPropertyValue('--appearance-tint') || null,
-    });
+    if (mode === 'light' || mode === 'dark' || mode === 'system') {
+      const rawTint = root.style.getPropertyValue('--appearance-tint').trim();
+      setPrefs({
+        mode,
+        tint: hexColorPattern.test(rawTint) ? rawTint : null,
+      });
+    } else {
+      // Fallback if /appearance-init.js did not execute before hydration.
+      setPrefs(loadStoredPreferences());
+    }
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const sync = () => setSystemDark(media.matches);
     sync();
