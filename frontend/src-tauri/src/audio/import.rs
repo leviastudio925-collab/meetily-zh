@@ -200,7 +200,7 @@ fn extract_duration_from_metadata(path: &Path) -> Result<f64> {
 
     // Open the file
     let file = std::fs::File::open(path)
-        .map_err(|e| anyhow!("Failed to open audio file: {}", e))?;
+        .map_err(|e| anyhow!("无法打开音频文件：{}", e))?;
 
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
@@ -228,18 +228,18 @@ fn extract_duration_from_metadata(path: &Path) -> Result<f64> {
         .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-        .ok_or_else(|| anyhow!("No audio track found in file"))?;
+        .ok_or_else(|| anyhow!("文件中没有音轨，请选择包含音频的文件。"))?;
 
     // Extract duration from metadata
     let sample_rate = track
         .codec_params
         .sample_rate
-        .ok_or_else(|| anyhow!("Unknown sample rate"))?;
+        .ok_or_else(|| anyhow!("无法确定音频采样率"))?;
 
     let n_frames = track
         .codec_params
         .n_frames
-        .ok_or_else(|| anyhow!("Frame count not available in metadata"))?;
+        .ok_or_else(|| anyhow!("音频元数据中没有帧数信息"))?;
 
     let duration_seconds = n_frames as f64 / sample_rate as f64;
 
@@ -321,7 +321,7 @@ async fn run_import<R: Runtime>(
 
     // Validate source file
     if !source.exists() {
-        return Err(anyhow!("Source file not found: {}", source.display()));
+        return Err(anyhow!("找不到源文件：{}", source.display()));
     }
 
     info!(
@@ -359,7 +359,7 @@ async fn run_import<R: Runtime>(
     let dst = dest_path.clone();
     tokio::task::spawn_blocking(move || std::fs::copy(&src, &dst))
         .await
-        .map_err(|e| anyhow!("Copy task join error: {}", e))?
+        .map_err(|e| anyhow!("复制音频文件的任务意外中断：{}", e))?
         .map_err(|e| anyhow!("无法复制音频文件：{}", e))?;
 
     info!("Copied audio to: {}", dest_path.display());
@@ -386,7 +386,7 @@ async fn run_import<R: Runtime>(
         decode_audio_file_with_progress(&path_for_decode, Some(decode_progress))
     })
     .await
-    .map_err(|e| anyhow!("Decode task join error: {}", e))??;
+    .map_err(|e| anyhow!("音频解码任务意外中断：{}", e))??;
     let duration_seconds = decoded.duration_seconds;
 
     info!(
@@ -414,7 +414,7 @@ async fn run_import<R: Runtime>(
         decoded.to_whisper_format_with_progress(Some(resample_progress))
     })
     .await
-    .map_err(|e| anyhow!("Resample task join error: {}", e))?;
+    .map_err(|e| anyhow!("音频重采样任务意外中断：{}", e))?;
     info!(
         "Converted to 16kHz mono format: {} samples",
         audio_samples.len()
@@ -451,8 +451,8 @@ async fn run_import<R: Runtime>(
         )
     })
     .await
-    .map_err(|e| anyhow!("VAD task panicked: {}", e))?
-    .map_err(|e| anyhow!("VAD processing failed: {}", e))?;
+    .map_err(|e| anyhow!("语音活动检测任务意外中断：{}", e))?
+    .map_err(|e| anyhow!("语音活动检测失败：{}", e))?;
 
     let total_segments = speech_segments.len();
     info!("VAD detected {} speech segments (redemption_time={}ms)", total_segments, VAD_REDEMPTION_TIME_MS);
@@ -635,7 +635,7 @@ async fn run_import<R: Runtime>(
     // Save to database
     let app_state = app
         .try_state::<AppState>()
-        .ok_or_else(|| anyhow!("App state not available"))?;
+        .ok_or_else(|| anyhow!("无法获取应用状态，请重启 Meetily 后重试。"))?;
 
     let meeting_id = create_meeting_with_transcripts(
         app_state.db_manager.pool(),
@@ -697,10 +697,10 @@ async fn create_meeting_with_transcripts(
     let now = chrono::Utc::now();
 
     // Start transaction
-    let mut conn = pool.acquire().await.map_err(|e| anyhow!("DB error: {}", e))?;
+    let mut conn = pool.acquire().await.map_err(|e| anyhow!("无法连接数据库：{}", e))?;
     let mut tx = sqlx::Connection::begin(&mut *conn)
         .await
-        .map_err(|e| anyhow!("Failed to start transaction: {}", e))?;
+        .map_err(|e| anyhow!("无法启动数据库事务：{}", e))?;
 
     // Insert meeting
     sqlx::query(
@@ -731,12 +731,12 @@ async fn create_meeting_with_transcripts(
         .bind(segment.duration)
         .execute(&mut *tx)
         .await
-        .map_err(|e| anyhow!("Failed to insert transcript: {}", e))?;
+        .map_err(|e| anyhow!("无法保存转写记录：{}", e))?;
     }
 
     tx.commit()
         .await
-        .map_err(|e| anyhow!("Failed to commit transaction: {}", e))?;
+        .map_err(|e| anyhow!("无法提交数据库事务：{}", e))?;
 
     info!(
         "Created meeting '{}' with {} transcripts",
@@ -789,7 +789,7 @@ async fn get_or_init_whisper<R: Runtime>(
 
             Ok(e)
         }
-        None => Err(anyhow!("Whisper engine not initialized")),
+        None => Err(anyhow!("Whisper 转写引擎尚未初始化")),
     }
 }
 
@@ -835,7 +835,7 @@ async fn get_or_init_parakeet<R: Runtime>(
 
             Ok(e)
         }
-        None => Err(anyhow!("Parakeet engine not initialized")),
+        None => Err(anyhow!("Parakeet 转写引擎尚未初始化")),
     }
 }
 
@@ -843,14 +843,14 @@ async fn get_or_init_parakeet<R: Runtime>(
 async fn get_configured_model<R: Runtime>(app: &AppHandle<R>, provider_type: &str) -> Result<String> {
     let app_state = app
         .try_state::<AppState>()
-        .ok_or_else(|| anyhow!("App state not available"))?;
+        .ok_or_else(|| anyhow!("无法获取应用状态，请重启 Meetily 后重试。"))?;
 
     let result: Option<(String, String)> = sqlx::query_as(
         "SELECT provider, model FROM transcript_settings WHERE id = '1'",
     )
     .fetch_optional(app_state.db_manager.pool())
     .await
-    .map_err(|e| anyhow!("Failed to query config: {}", e))?;
+    .map_err(|e| anyhow!("无法读取配置：{}", e))?;
 
     match result {
         Some((provider, model)) => {
@@ -1085,6 +1085,13 @@ mod tests {
             assert!(info.duration_seconds > 0.0);
             assert!(info.size_bytes > 0);
         }
+    }
+
+    #[test]
+    fn missing_audio_metadata_error_is_localized() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = extract_duration_from_metadata(&dir.path().join("missing.wav")).unwrap_err();
+        assert!(err.to_string().starts_with("无法打开音频文件："));
     }
 
     #[test]

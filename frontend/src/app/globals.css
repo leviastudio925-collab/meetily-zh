@@ -108,7 +108,8 @@ body, .appearance-canvas {
 @layer base {
   :root {
     --appearance-base: #f6f7f8;
-    --appearance-wash: rgba(246, 247, 248, .52);
+    /* Keep text readable even when the custom tint is pure black. */
+    --appearance-wash: rgba(246, 247, 248, .76);
     color-scheme: light;
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;

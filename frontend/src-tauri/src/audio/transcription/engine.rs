@@ -94,7 +94,7 @@ pub async fn validate_transcription_model_ready<R: Runtime>(app: &AppHandle<R>) 
             if let Err(init_error) = crate::whisper_engine::commands::whisper_init().await {
                 warn!("❌ Failed to initialize Whisper engine: {}", init_error);
                 return Err(format!(
-                    "Failed to initialize speech recognition: {}",
+                    "无法初始化语音识别：{}",
                     init_error
                 ));
             }
@@ -117,7 +117,7 @@ pub async fn validate_transcription_model_ready<R: Runtime>(app: &AppHandle<R>) 
             if let Err(init_error) = crate::parakeet_engine::commands::parakeet_init().await {
                 warn!("❌ Failed to initialize Parakeet engine: {}", init_error);
                 return Err(format!(
-                    "Failed to initialize Parakeet speech recognition: {}",
+                    "无法初始化 Parakeet 语音识别：{}",
                     init_error
                 ));
             }
@@ -138,7 +138,7 @@ pub async fn validate_transcription_model_ready<R: Runtime>(app: &AppHandle<R>) 
         other => {
             warn!("❌ Unsupported transcription provider for local recording: {}", other);
             Err(format!(
-                "Provider '{}' is not supported for local transcription. Please select 'localWhisper' or 'parakeet'.",
+                "“{}”不支持本地转写，请选择 Whisper 或 Parakeet。",
                 other
             ))
         }
@@ -204,11 +204,11 @@ pub async fn get_or_init_transcription_engine<R: Runtime>(
                         info!("✅ Parakeet model '{}' already loaded", model_name);
                         Ok(TranscriptionEngine::Parakeet(engine))
                     } else {
-                        Err("Parakeet engine initialized but no model loaded. This should not happen after validation.".to_string())
+                        Err("Parakeet 转写引擎尚未加载模型，请在设置中检查转写模型。".to_string())
                     }
                 }
                 None => {
-                    Err("Parakeet engine not initialized. This should not happen after validation.".to_string())
+                    Err("Parakeet 转写引擎尚未初始化，请重启 Meetily 后重试。".to_string())
                 }
             }
         }
@@ -306,7 +306,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
 
     // First ensure the engine is initialized
     if let Err(e) = crate::whisper_engine::commands::whisper_init().await {
-        return Err(format!("Failed to initialize Whisper engine: {}", e));
+        return Err(format!("无法初始化 Whisper 转写引擎：{}", e));
     }
 
     // Get the engine reference
@@ -317,7 +317,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
         engine_guard
             .as_ref()
             .cloned()
-            .ok_or("Failed to get initialized engine")?
+            .ok_or("无法获取已初始化的 Whisper 转写引擎")?
     };
 
     // Get model configuration from API
@@ -336,7 +336,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
                 } else {
                     // Non-Whisper provider (e.g., parakeet) - this function shouldn't be called
                     return Err(format!(
-                        "Cannot initialize Whisper engine: Config uses '{}' provider. This is a bug in the transcription task initialization.",
+                        "当前转写引擎为“{}”，无法初始化 Whisper。请检查转写设置。",
                         config.provider
                     ));
                 }
@@ -360,7 +360,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
     let models = engine
         .discover_models()
         .await
-        .map_err(|e| format!("Failed to discover models: {}", e))?;
+        .map_err(|e| format!("无法查找本地模型：{}", e))?;
 
     info!("Discovered {} models", models.len());
     for model in &models {
@@ -391,7 +391,7 @@ pub async fn get_or_init_whisper<R: Runtime>(
                     engine
                         .load_model(&model_to_load)
                         .await
-                        .map_err(|e| format!("Failed to load model '{}': {}", model_to_load, e))?;
+                        .map_err(|e| format!("无法加载模型“{}”：{}", model_to_load, e))?;
                     info!("✅ Model '{}' loaded successfully", model_to_load);
                 }
                 crate::whisper_engine::ModelStatus::Missing => {

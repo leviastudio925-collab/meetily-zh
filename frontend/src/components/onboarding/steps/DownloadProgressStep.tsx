@@ -7,6 +7,7 @@ import { OnboardingContainer } from '../OnboardingContainer';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { downloadErrorMessage } from '@/lib/download-error';
 import { getSummaryModelSizeLabel, getSummaryModelSizeMb } from '@/lib/onboarding-summary-model';
 import type { ParakeetDownloadProgressEvent } from '@/lib/parakeet';
 
@@ -89,17 +90,14 @@ export function DownloadProgressStep() {
       setParakeetState((prev) => ({
         ...prev,
         status: 'error',
-        error: error instanceof Error ? error.message : '重试失败',
+        error: downloadErrorMessage(error),
       }));
 
       toast.error('重试下载失败', {
         description: '请检查网络连接后重试。',
       });
     } finally {
-      // Allow retry again after 2 seconds
-      setTimeout(() => {
-        retryingRef.current = false;
-      }, 2000);
+      retryingRef.current = false;
     }
   };
 
@@ -133,21 +131,22 @@ export function DownloadProgressStep() {
       }
       await invoke('builtin_ai_download_model', { modelName });
     } catch (error) {
+      if (String(error).startsWith('CANCELLED:')) {
+        setSummaryState((prev) => ({ ...prev, status: 'cancelled', error: undefined }));
+        return;
+      }
       console.error('[DownloadProgressStep] Summary retry failed:', error);
       setSummaryState((prev) => ({
         ...prev,
         status: 'error',
-        error: error instanceof Error ? error.message : '重试失败',
+        error: downloadErrorMessage(error),
       }));
 
       toast.error('重试下载摘要模型失败', {
         description: '请检查网络连接后重试。',
       });
     } finally {
-      // Allow retry again after 2 seconds
-      setTimeout(() => {
-        retryingSummaryRef.current = false;
-      }, 2000);
+      retryingSummaryRef.current = false;
     }
   };
 
@@ -180,7 +179,7 @@ export function DownloadProgressStep() {
     }).catch((error) => {
       console.error('Failed to start Parakeet download:', error);
       if (!parakeetDownloaded) {
-        setParakeetState((prev) => ({ ...prev, status: 'error', error: String(error) }));
+        setParakeetState((prev) => ({ ...prev, status: 'error', error: downloadErrorMessage(error) }));
       }
     });
   }, []);
@@ -206,6 +205,7 @@ export function DownloadProgressStep() {
           setParakeetState((prev) => ({
             ...prev,
             status: 'cancelled',
+            error: undefined,
             progress: 0,
             downloadedMb: 0,
             speedMbps: 0,
@@ -216,16 +216,13 @@ export function DownloadProgressStep() {
 
         setParakeetState((prev) => ({
           ...prev,
-          status: status === 'completed' ? 'completed' : 'downloading',
+          // The transfer can reach 100% before the separate completion event.
+          status: 'downloading',
           progress,
           downloadedMb: downloaded_mb ?? prev.downloadedMb,
           totalMb: total_mb ?? prev.totalMb,
           speedMbps: speed_mbps ?? prev.speedMbps,
         }));
-
-        if (status === 'completed') {
-          setParakeetDownloaded(true);
-        }
       }
     );
 
@@ -243,10 +240,11 @@ export function DownloadProgressStep() {
       'parakeet-model-download-error',
       (event) => {
         if (event.payload.modelName === PARAKEET_MODEL) {
+          setParakeetDownloaded(false);
           setParakeetState((prev) => ({
             ...prev,
             status: 'error',
-            error: event.payload.error,
+            error: downloadErrorMessage(event.payload.error),
           }));
         }
       }
@@ -259,7 +257,7 @@ export function DownloadProgressStep() {
     };
   }, []);
 
-  // Listen to Summary Model download progress (always downloading for builtin-ai)
+  // Only the completion event confirms that the downloaded model passed validation.
   useEffect(() => {
     const unlisten = listen<{
       model: string;
@@ -274,21 +272,17 @@ export function DownloadProgressStep() {
       if (selectedSummaryModel && model === selectedSummaryModel) {
         setSummaryState((prev) => ({
           ...prev,
-          status: status === 'completed'
-            ? 'completed'
-            : status === 'error'
-            ? 'error'
+          status: status === 'completed' || status === 'error' || status === 'cancelled'
+            ? status
             : 'downloading',
           progress,
           downloadedMb: downloaded_mb ?? prev.downloadedMb,
           totalMb: (total_mb ?? prev.totalMb) || getSummaryModelSizeMb(model),
           speedMbps: speed_mbps ?? prev.speedMbps,
-          error: status === 'error' ? error : undefined,
+          error: status === 'error' ? downloadErrorMessage(error) : undefined,
         }));
 
-        if (status === 'completed' || progress >= 100) {
-          setSummaryModelDownloaded(true);
-        }
+        setSummaryModelDownloaded(status === 'completed');
       }
     });
 
@@ -332,7 +326,7 @@ export function DownloadProgressStep() {
         });
       } catch (error) {
         console.error('Failed to start summary model download:', error);
-        setSummaryState((prev) => ({ ...prev, status: 'error', error: String(error) }));
+        setSummaryState((prev) => ({ ...prev, status: 'error', error: downloadErrorMessage(error) }));
       }
     }
   };
@@ -404,6 +398,7 @@ export function DownloadProgressStep() {
     icon: React.ReactNode,
     state: DownloadState,
     modelSize: string,
+    onRetry: () => Promise<void>,
     sizeUnit = 'MB'
   ) => (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
@@ -443,7 +438,7 @@ export function DownloadProgressStep() {
         <div className="space-y-2">
           <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-gray-700 to-gray-900 rounded-full transition-all duration-300"
+              className="h-full bg-primary rounded-full transition-all duration-300"
               style={{ width: `${state.progress}%` }}
             />
           </div>
@@ -471,18 +466,16 @@ export function DownloadProgressStep() {
             {state.status === 'cancelled' ? '下载已取消' : '下载出错'}
           </p>
           {state.error && <p className="text-xs text-red-500 mt-1">{state.error}</p>}
-          {(title === 'Transcription Engine' || title === 'Summary Engine') && (
-            <button
-              onClick={title === 'Transcription Engine' ? handleRetryDownload : handleRetrySummaryDownload}
-              className="mt-3 w-full h-9 px-4 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-2"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              重试
-            </button>
-          )}
+          <button
+            onClick={onRetry}
+            className="mt-3 w-full h-9 px-4 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-md transition-colors flex items-center justify-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            重试
+          </button>
         </div>
       )}
     </div>
@@ -502,7 +495,8 @@ export function DownloadProgressStep() {
             '转写引擎',
             <Mic className="w-5 h-5 text-gray-600" />,
             parakeetState,
-            '~670 MB'
+            '~670 MB',
+            handleRetryDownload
           )}
 
           {renderDownloadCard(
@@ -510,6 +504,7 @@ export function DownloadProgressStep() {
             <Sparkles className="w-5 h-5 text-gray-600" />,
             summaryState,
             getSummaryModelSizeLabel(selectedSummaryModel || recommendedSummaryModel),
+            handleRetrySummaryDownload,
             'MiB'
           )}
         </div>

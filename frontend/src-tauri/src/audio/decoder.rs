@@ -300,12 +300,11 @@ fn convert_to_wav_with_ffmpeg(
 ) -> Result<tempfile::TempPath> {
     let ffmpeg_path = find_ffmpeg_path().ok_or_else(|| {
         anyhow!(
-            "FFmpeg not found. FFmpeg is required to decode .{} files. \
-             It will be downloaded automatically on next launch, or install it manually.",
+            "找不到 FFmpeg，无法解码 .{} 文件。请重启应用以自动下载 FFmpeg，或手动安装。",
             input_path
                 .extension()
                 .and_then(|e| e.to_str())
-                .unwrap_or("this format")
+                .unwrap_or("未知格式")
         )
     })?;
 
@@ -315,7 +314,7 @@ fn convert_to_wav_with_ffmpeg(
         .prefix(".meetily_decode_")
         .suffix(".wav")
         .tempfile_in(parent_dir)
-        .map_err(|e| anyhow!("Failed to create temporary WAV file: {}", e))?;
+        .map_err(|e| anyhow!("无法创建临时 WAV 文件：{}", e))?;
 
     let temp_path = temp_file.into_temp_path();
 
@@ -335,10 +334,10 @@ fn convert_to_wav_with_ffmpeg(
 
     let input_str = input_path
         .to_str()
-        .ok_or_else(|| anyhow!("Invalid input path (non-UTF8)"))?;
+        .ok_or_else(|| anyhow!("输入文件路径不是有效的 UTF-8 文本"))?;
     let output_str = temp_path
         .to_str()
-        .ok_or_else(|| anyhow!("Invalid temp path (non-UTF8)"))?;
+        .ok_or_else(|| anyhow!("临时文件路径不是有效的 UTF-8 文本"))?;
 
     let mut command = Command::new(&ffmpeg_path);
     command
@@ -366,11 +365,11 @@ fn convert_to_wav_with_ffmpeg(
     #[allow(clippy::zombie_processes)]
     let child = command
         .spawn()
-        .map_err(|e| anyhow!("Failed to spawn ffmpeg process: {}", e))?;
+        .map_err(|e| anyhow!("无法启动 FFmpeg：{}", e))?;
 
     let output = child
         .wait_with_output()
-        .map_err(|e| anyhow!("Failed to wait for ffmpeg process: {}", e))?;
+        .map_err(|e| anyhow!("等待 FFmpeg 退出时出错：{}", e))?;
 
     let stderr_text = String::from_utf8_lossy(&output.stderr);
     debug!("FFmpeg stderr: {}", stderr_text);
@@ -381,19 +380,18 @@ fn convert_to_wav_with_ffmpeg(
             output.status, stderr_text
         );
         return Err(anyhow!(
-            "FFmpeg conversion failed with exit code: {}. \
-             The file may be corrupted or in an unsupported format.",
+            "FFmpeg 转换失败（退出状态：{}）。文件可能已损坏或格式不受支持。",
             output.status
         ));
     }
 
     // Verify output file exists and has content
     let output_meta = std::fs::metadata(&temp_path)
-        .map_err(|e| anyhow!("FFmpeg output file not found: {}", e))?;
+        .map_err(|e| anyhow!("找不到 FFmpeg 输出文件：{}", e))?;
 
     if output_meta.len() == 0 {
         return Err(anyhow!(
-            "FFmpeg produced an empty output file. The input may contain no audio."
+            "FFmpeg 转换结果为空，源文件可能没有音轨。"
         ));
     }
 
@@ -470,7 +468,7 @@ pub fn decode_audio_file_with_progress(
         .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-        .ok_or_else(|| anyhow!("No audio track found in file"))?;
+        .ok_or_else(|| anyhow!("文件中没有音轨，请选择包含音频的文件。"))?;
 
     let track_id = track.id;
 
@@ -478,7 +476,7 @@ pub fn decode_audio_file_with_progress(
     let mut sample_rate = track
         .codec_params
         .sample_rate
-        .ok_or_else(|| anyhow!("Unknown sample rate"))?;
+        .ok_or_else(|| anyhow!("无法确定音频采样率"))?;
 
     let mut channels = track
         .codec_params
@@ -494,7 +492,7 @@ pub fn decode_audio_file_with_progress(
     // Create the decoder
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
-        .map_err(|e| anyhow!("Failed to create decoder: {}", e))?;
+        .map_err(|e| anyhow!("无法创建音频解码器：{}", e))?;
 
     // Decode all packets
     let mut all_samples: Vec<f32> = Vec::new();

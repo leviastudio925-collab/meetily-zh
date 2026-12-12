@@ -20,6 +20,11 @@ const TRANSCRIPTION_RUNTIME_USER_MESSAGE = '无法初始化语音识别，请重
 
 function recordingStartMessage(error: string): string {
   if (error.includes('Recording start timed out')) return '启动录音超时，请重试。';
+  if (error === 'Recording startup cancelled') return '已取消启动录音。';
+  if (error.startsWith('Microphone access required:')) return '请在系统设置中允许 Meetily 使用麦克风。';
+  if (error.startsWith('无法启动录音：') || error.startsWith('Failed to start recording:')) {
+    return '无法启动录音，请检查音频设备和系统权限后重试。';
+  }
   return savedDeviceRepairMessage(error) ?? error;
 }
 
@@ -284,7 +289,7 @@ export function useRecordingStart(
                 ? TRANSCRIPTION_RUNTIME_USER_MESSAGE
                 : recordingStartMessage(errorMsg));
               if (!isRuntimeError) {
-                alert(`开始录制失败。\n\n${recordingStartMessage(errorMsg)}`);
+                alert(recordingStartMessage(errorMsg));
               }
             }
             Analytics.trackButtonClick('start_recording_error', 'sidebar_auto');
@@ -382,7 +387,7 @@ export function useRecordingStart(
             ? TRANSCRIPTION_RUNTIME_USER_MESSAGE
             : recordingStartMessage(errorMsg));
           if (!isRuntimeError) {
-            alert(`开始录制失败。\n\n${recordingStartMessage(errorMsg)}`);
+            alert(recordingStartMessage(errorMsg));
           }
         }
         Analytics.trackButtonClick('start_recording_error', 'sidebar_direct');

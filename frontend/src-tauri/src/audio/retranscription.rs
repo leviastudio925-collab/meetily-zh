@@ -205,7 +205,7 @@ async fn run_retranscription<R: Runtime>(
         decode_audio_file(&path_for_decode)
     })
     .await
-    .map_err(|e| anyhow!("Decode task panicked: {}", e))??;
+    .map_err(|e| anyhow!("音频解码任务意外中断：{}", e))??;
     let duration_seconds = decoded.duration_seconds;
 
     info!(
@@ -235,7 +235,7 @@ async fn run_retranscription<R: Runtime>(
                     .expect("channels == 2 verified")
             })
             .await
-            .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
+            .map_err(|e| anyhow!("音频重采样任务意外中断：{}", e))?;
             info!(
                 "Converted dual-track stereo to 16kHz: mic={} samples, system={} samples",
                 mic_samples.len(),
@@ -290,14 +290,14 @@ async fn run_retranscription<R: Runtime>(
                 Ok(combined)
             })
             .await
-            .map_err(|e| anyhow!("VAD task panicked: {}", e))?
-            .map_err(|e| anyhow!("VAD processing failed: {}", e))?
+            .map_err(|e| anyhow!("语音活动检测任务意外中断：{}", e))?
+            .map_err(|e| anyhow!("语音活动检测失败：{}", e))?
         } else {
             let audio_samples = tokio::task::spawn_blocking(move || {
                 decoded.to_whisper_format()
             })
             .await
-            .map_err(|e| anyhow!("Resample task panicked: {}", e))?;
+            .map_err(|e| anyhow!("音频重采样任务意外中断：{}", e))?;
             info!("Converted to 16kHz mono format: {} samples", audio_samples.len());
 
             emit_progress(&app, &meeting_id, "vad", 20, "正在检测语音片段…");
@@ -326,8 +326,8 @@ async fn run_retranscription<R: Runtime>(
                 )
             })
             .await
-            .map_err(|e| anyhow!("VAD task panicked: {}", e))?
-            .map_err(|e| anyhow!("VAD processing failed: {}", e))?;
+            .map_err(|e| anyhow!("语音活动检测任务意外中断：{}", e))?
+            .map_err(|e| anyhow!("语音活动检测失败：{}", e))?;
 
             mono_segments.into_iter().map(|seg| (seg, None)).collect()
         };
@@ -503,20 +503,20 @@ async fn run_retranscription<R: Runtime>(
     // Save to database
     let app_state = app
         .try_state::<AppState>()
-        .ok_or_else(|| anyhow!("App state not available"))?;
+        .ok_or_else(|| anyhow!("无法获取应用状态，请重启 Meetily 后重试。"))?;
 
     // Wrap delete+insert+update in a transaction to prevent data loss
     let pool = app_state.db_manager.pool();
-    let mut conn = pool.acquire().await.map_err(|e| anyhow!("DB error: {}", e))?;
+    let mut conn = pool.acquire().await.map_err(|e| anyhow!("无法连接数据库：{}", e))?;
     let mut tx = sqlx::Connection::begin(&mut *conn)
         .await
-        .map_err(|e| anyhow!("Failed to start transaction: {}", e))?;
+        .map_err(|e| anyhow!("无法启动数据库事务：{}", e))?;
 
     sqlx::query("DELETE FROM transcripts WHERE meeting_id = ?")
         .bind(&meeting_id)
         .execute(&mut *tx)
         .await
-        .map_err(|e| anyhow!("Failed to delete existing transcripts: {}", e))?;
+        .map_err(|e| anyhow!("无法删除原有转写记录：{}", e))?;
 
     for segment in &segments {
         sqlx::query(
@@ -532,11 +532,11 @@ async fn run_retranscription<R: Runtime>(
         .bind(segment.duration)
         .execute(&mut *tx)
         .await
-        .map_err(|e| anyhow!("Failed to insert transcript: {}", e))?;
+        .map_err(|e| anyhow!("无法保存转写记录：{}", e))?;
     }
 
     tx.commit().await
-        .map_err(|e| anyhow!("Failed to commit transaction: {}", e))?;
+        .map_err(|e| anyhow!("无法提交数据库事务：{}", e))?;
 
     info!(
         "Updated {} transcripts for meeting {} in transaction",
@@ -651,7 +651,7 @@ async fn get_or_init_whisper<R: Runtime>(
                 Ok(e)
             }
         }
-        None => Err(anyhow!("Whisper engine not initialized")),
+        None => Err(anyhow!("Whisper 转写引擎尚未初始化")),
     }
 }
 
@@ -663,7 +663,7 @@ async fn get_configured_whisper_model<R: Runtime>(app: &AppHandle<R>) -> Result<
         .try_state::<AppState>()
         .ok_or_else(|| {
             error!("App state not available");
-            anyhow!("App state not available")
+            anyhow!("无法获取应用状态，请重启 Meetily 后重试。")
         })?;
 
     debug!("Querying transcript_settings table...");
@@ -676,7 +676,7 @@ async fn get_configured_whisper_model<R: Runtime>(app: &AppHandle<R>) -> Result<
     .await
     .map_err(|e| {
         error!("Failed to query transcript config: {}", e);
-        anyhow!("Failed to query transcript config: {}", e)
+        anyhow!("无法读取转写配置：{}", e)
     })?;
 
     match result {
@@ -688,7 +688,7 @@ async fn get_configured_whisper_model<R: Runtime>(app: &AppHandle<R>) -> Result<
                 Ok(model)
             } else {
                 error!("Retranscription requires Whisper provider, but configured provider is: {}", provider);
-                Err(anyhow!("Retranscription requires Whisper. Current provider '{}' does not support retranscription with language selection.", provider))
+                Err(anyhow!("当前引擎“{}”不支持指定语言重新转写。请切换到 Whisper 后重试。", provider))
             }
         },
         None => {
@@ -753,7 +753,7 @@ async fn get_or_init_parakeet<R: Runtime>(
                 Ok(e)
             }
         }
-        None => Err(anyhow!("Parakeet engine not initialized")),
+        None => Err(anyhow!("Parakeet 转写引擎尚未初始化")),
     }
 }
 
@@ -765,7 +765,7 @@ async fn get_configured_parakeet_model<R: Runtime>(app: &AppHandle<R>) -> Result
         .try_state::<AppState>()
         .ok_or_else(|| {
             error!("App state not available");
-            anyhow!("App state not available")
+            anyhow!("无法获取应用状态，请重启 Meetily 后重试。")
         })?;
 
     // Query the transcript settings from the database
@@ -776,7 +776,7 @@ async fn get_configured_parakeet_model<R: Runtime>(app: &AppHandle<R>) -> Result
     .await
     .map_err(|e| {
         error!("Failed to query transcript config: {}", e);
-        anyhow!("Failed to query transcript config: {}", e)
+        anyhow!("无法读取转写配置：{}", e)
     })?;
 
     match result {

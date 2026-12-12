@@ -265,13 +265,13 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
         const textToShow = isStreaming ? streamingTranscript.visibleText : transcript.text;
         // Clean up text for display - remove repetitions and filler words
         const filteredText = cleanStopWords(textToShow);
-        // Show [Silence] ONLY if the ORIGINAL transcript was empty (not just after filtering)
+        // Show [静音] ONLY if the ORIGINAL transcript was empty (not just after filtering)
         const originalWasEmpty = transcript.text.trim() === '';
-        const displayText = originalWasEmpty && !isStreaming ? '[Silence]' : filteredText;
+        const displayText = originalWasEmpty && !isStreaming ? '[静音]' : filteredText;
 
-        // Sizer text: use cleaned version for proper sizing, fallback to [Silence] only if original was empty
+        // Sizer text: use cleaned version for proper sizing, fallback to [静音] only if original was empty
         const sizerText = cleanStopWords(isStreaming ? streamingTranscript.fullText : transcript.text)
-          || (originalWasEmpty && !isStreaming ? '[Silence]' : '');
+          || (originalWasEmpty && !isStreaming ? '[静音]' : '');
 
         return (
           <motion.div
@@ -284,7 +284,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
             <div className="flex items-start gap-2">
               <Tooltip>
                 <TooltipTrigger>
-                  <span className="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">
+                  <span className="text-xs text-gray-700 mt-1 flex-shrink-0 min-w-[50px]">
                     {transcript.audio_start_time !== undefined
                       ? formatRecordingTime(transcript.audio_start_time)
                       : transcript.timestamp}
@@ -292,7 +292,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
                 </TooltipTrigger>
                 <TooltipContent>
                   {transcript.duration !== undefined && (
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-gray-700">
                       {transcript.duration.toFixed(1)}秒
                       {transcript.confidence !== undefined && (
                         <ConfidenceIndicator
@@ -340,7 +340,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="flex items-center gap-2 mt-4 text-gray-500"
+          className="flex items-center gap-2 mt-4 text-gray-700"
         >
           <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
           <span className="text-sm">正在聆听…</span>
@@ -352,17 +352,17 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-center text-gray-500 mt-8"
+          className="text-center text-gray-700 mt-8"
         >
           {isRecording ? (
             <>
               <div className="flex items-center justify-center mb-3">
                 <div className={`w-3 h-3 rounded-full ${isPaused ? 'bg-orange-500' : 'bg-blue-500 animate-pulse'}`}></div>
               </div>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-gray-700">
                 {isPaused ? '录制已暂停' : '正在聆听语音…'}
               </p>
-              <p className="text-xs mt-1 text-gray-400">
+              <p className="text-xs mt-1 text-gray-700">
                 {isPaused
                   ? '点击“继续”以恢复录制'
                   : '开始说话即可查看实时转写'}

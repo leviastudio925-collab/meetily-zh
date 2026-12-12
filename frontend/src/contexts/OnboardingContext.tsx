@@ -138,13 +138,12 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
 
   const requestSummaryModelDownload = (modelName: string) => {
     console.log('[OnboardingContext] Starting Summary Model download');
-    invoke('builtin_ai_download_model', { modelName })
-      .catch(err => {
-        if (String(err).includes('Download already in progress')) {
-          return;
-        }
-        console.error('[OnboardingContext] Summary Model download failed:', err);
-      });
+    return invoke('builtin_ai_download_model', { modelName }).catch(err => {
+      if (String(err).includes('Download already in progress') || String(err).startsWith('CANCELLED:')) {
+        return; // The active download or cancellation event owns the UI state.
+      }
+      throw err;
+    });
   };
 
   // Load status on mount and initialize database
@@ -261,9 +260,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
           totalMb: total_mb ?? 0,
           speedMbps: speed_mbps ?? 0,
         });
-        if (status === 'completed') {
-          setParakeetDownloaded(true);
-        }
+        // Wait for parakeet-model-download-complete after transfer and validation.
       }
     );
 
@@ -283,6 +280,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       (event) => {
         const { modelName } = event.payload;
         if (modelName === PARAKEET_MODEL) {
+          setParakeetDownloaded(false);
           console.error('Parakeet download error:', event.payload.error);
         }
       }
@@ -316,9 +314,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
             totalMb: total_mb ?? 0,
             speedMbps: speed_mbps ?? 0,
           });
-          if (status === 'completed' || progress >= 100) {
-            setSummaryModelDownloaded(true);
-          }
+          setSummaryModelDownloaded(status === 'completed');
         }
       }
     );
@@ -491,7 +487,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       });
       setSummaryModelDownloaded(selectedModelReady);
       if (!selectedModelReady) {
-        requestSummaryModelDownload(modelToSave);
+        void requestSummaryModelDownload(modelToSave).catch(err =>
+          console.error('[OnboardingContext] Summary Model download failed:', err));
       }
 
       // Onboarding always uses builtin-ai with selected model
@@ -535,17 +532,15 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
 
       setIsBackgroundDownloading(true);
 
-      // Start Parakeet download first (speech recognition - always required)
+      // Propagate startup failures even if the native command could not emit an event.
+      const requests: Promise<unknown>[] = [];
       if (shouldStartParakeet) {
-        console.log('[OnboardingContext] Starting Parakeet download');
-        invoke('parakeet_download_model', { modelName: PARAKEET_MODEL })
-          .catch(err => console.error('[OnboardingContext] Parakeet download failed:', err));
+        requests.push(invoke('parakeet_download_model', { modelName: PARAKEET_MODEL }));
       }
-
-      // Start selected Summary Model download immediately so completion cannot race the request.
       if (shouldStartSummary && summaryModel) {
-        requestSummaryModelDownload(summaryModel);
+        requests.push(requestSummaryModelDownload(summaryModel));
       }
+      await Promise.all(requests);
     } catch (error) {
       console.error('[OnboardingContext] Failed to start background downloads:', error);
       setIsBackgroundDownloading(false);

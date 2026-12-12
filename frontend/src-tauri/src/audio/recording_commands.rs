@@ -178,7 +178,7 @@ fn map_recording_start_error<R: Runtime>(
             }
             TRANSCRIPTION_RUNTIME_START_ERROR_CODE.to_string()
         }
-        RecordingStartError::Other(error) => format!("Failed to start recording: {error}"),
+        RecordingStartError::Other(error) => format!("无法启动录音：{error}"),
     }
 }
 
@@ -493,7 +493,7 @@ pub async fn start_recording_with_meeting_name<R: Runtime>(
                 (prefs.auto_save, mic, system)
             }
             Err(e) => {
-                return Err(format!("Failed to load recording preferences: {}", e));
+                return Err(format!("无法读取录音设置：{}", e));
             }
         };
 
@@ -708,7 +708,7 @@ pub async fn start_recording_with_devices_and_meeting<R: Runtime>(
     })).map_err(|e| e.to_string())?;
 
     let prefs = super::recording_preferences::load_recording_preferences(&app).await
-        .map_err(|e| format!("Failed to load recording preferences: {}", e))?;
+        .map_err(|e| format!("无法读取录音设置：{}", e))?;
     let (mic_device_name, system_device_name) = super::recording_preferences::resolve_start_devices(&prefs, mic_device_name, system_device_name).await?;
     let auto_save = prefs.auto_save;
 

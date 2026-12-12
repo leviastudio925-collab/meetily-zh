@@ -119,9 +119,8 @@ export function ParakeetModelManager({
               return;
             }
 
-            const modelStatus: ModelStatus = status === 'completed'
-              ? 'Available'
-              : { Downloading: { progress } };
+            // Only parakeet-model-download-complete confirms model availability.
+            const modelStatus: ModelStatus = { Downloading: { progress } };
             latestStatusByModelRef.current.set(modelName, modelStatus);
 
             const now = Date.now();
