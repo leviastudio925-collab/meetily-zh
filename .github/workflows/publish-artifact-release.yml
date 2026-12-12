@@ -8,21 +8,21 @@ on:
   workflow_dispatch:
     inputs:
       win_run_id:
-        description: 'Windows Workflow Run ID'
+        description: 'Windows (or unified) Workflow Run ID'
         required: true
-        default: '47797147300'
+        default: '48937561517'
       mac_run_id:
-        description: 'macOS Workflow Run ID'
+        description: 'macOS Workflow Run ID (leave same as win_run_id for unified run)'
         required: true
-        default: '47797147764'
+        default: '48937561517'
       tag_name:
         description: 'Unified Release Tag Name'
         required: true
-        default: 'v0.5.3-zh'
+        default: 'v0.5.4-zh'
       version:
         description: 'Display Version'
         required: true
-        default: '0.5.3'
+        default: '0.5.4'
 
 jobs:
   publish:
@@ -31,54 +31,36 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Download Windows & macOS artifacts and publish unified Release
+      - name: Download Windows & macOS artifacts and upload to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WIN_RUN_ID: ${{ github.event.inputs.win_run_id || '47797147300' }}
-          MAC_RUN_ID: ${{ github.event.inputs.mac_run_id || '47797147764' }}
-          TAG_NAME: ${{ github.event.inputs.tag_name || 'v0.5.3-zh' }}
-          VERSION: ${{ github.event.inputs.version || '0.5.3' }}
+          WIN_RUN_ID: ${{ github.event.inputs.win_run_id || '48937561517' }}
+          MAC_RUN_ID: ${{ github.event.inputs.mac_run_id || '48937561517' }}
+          TAG_NAME: ${{ github.event.inputs.tag_name || 'v0.5.4-zh' }}
+          VERSION: ${{ github.event.inputs.version || '0.5.4' }}
         run: |
-          mkdir -p dist_win dist_mac release_assets
-          gh run download "$WIN_RUN_ID" --repo "${{ github.repository }}" --dir dist_win
-          gh run download "$MAC_RUN_ID" --repo "${{ github.repository }}" --dir dist_mac
+          mkdir -p dist_all release_assets
+          gh run download "$WIN_RUN_ID" --repo "${{ github.repository }}" --dir dist_all
+          if [ "$MAC_RUN_ID" != "$WIN_RUN_ID" ]; then
+            mkdir -p dist_mac
+            gh run download "$MAC_RUN_ID" --repo "${{ github.repository }}" --dir dist_mac
+            find dist_mac -type f -name "*.dmg" -exec mv -t release_assets {} +
+          fi
 
-          find dist_win -type f \( -name "*.exe" -o -name "*.msi" \) -exec mv -t release_assets {} +
-          find dist_mac -type f -name "*.dmg" -exec mv -t release_assets {} +
+          find dist_all -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" \) -exec mv -t release_assets {} +
+          echo "=== Collected Release Assets ==="
           ls -lh release_assets/
-
-          cat << EOF > release_notes.md
-          ### 📦 安装包说明
-
-          #### Windows (x64)
-          - **通用版（Vulkan）**：\`meetily_${VERSION}_x64-setup.exe\` / \`.msi\` — 体积小，支持 Intel / AMD / NVIDIA 显卡，推荐大多数用户使用。
-          - **NVIDIA 加速版（CUDA）**：\`meetily_${VERSION}_x64-cuda-setup.exe\` / \`.msi\` — 内置 CUDA 运行时，适用于 NVIDIA RTX 20/30/40/50 系列显卡，转写与本地推理更快。
-
-          #### macOS (Apple Silicon, M1/M2/M3/M4)
-          - **安装包**：\`meetily_${VERSION}_aarch64.dmg\`
-          - 本版本为无 Apple 开发者公证的 ad-hoc 签名构建，下载 \`.dmg\` 并将 \`meetily.app\` 拖入「应用程序」后，如首次打开提示“无法验证开发者”或“已损坏”，请在终端执行以下命令后重新打开：
-            \`\`\`bash
-            xattr -cr /Applications/meetily.app
-            \`\`\`
-          - 首次录音时请在「系统设置 → 隐私与安全性」授予**麦克风**与**屏幕录制与系统音频录制**权限。
-
-          ---
-          ### 📝 本版更新
-          - 补全系统托盘菜单与桌面通知的简体中文文案（合入 PR #1）。
-          - 合并 Windows（Vulkan + CUDA）与 macOS（Apple Silicon）安装包至同一 Release。
-          EOF
+          if [ -z "$(ls -A release_assets)" ]; then
+            echo "ERROR: No installers found!"
+            exit 1
+          fi
 
           if gh release view "$TAG_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" release_assets/* --clobber --repo "${{ github.repository }}"
-            gh release edit "$TAG_NAME" \
-              --repo "${{ github.repository }}" \
-              --title "Meetily v${VERSION} 简体中文版 (Windows + macOS)" \
-              --notes-file release_notes.md \
-              --latest
           else
             gh release create "$TAG_NAME" release_assets/* \
               --repo "${{ github.repository }}" \
               --title "Meetily v${VERSION} 简体中文版 (Windows + macOS)" \
-              --notes-file release_notes.md \
+              --generate-notes \
               --latest
           fi

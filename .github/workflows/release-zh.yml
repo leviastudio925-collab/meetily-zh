@@ -86,17 +86,24 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Verify collected installers
+      - name: Collect and verify installers
         shell: bash
         run: |
+          mkdir -p release-upload
+          find release-assets -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" \) -exec mv -t release-upload {} +
           echo "=== Collected Release Assets ==="
-          ls -lh release-assets/
+          ls -lh release-upload/
+          if [ -z "$(ls -A release-upload)" ]; then
+            echo "ERROR: No installer files (.exe/.msi/.dmg) found!"
+            exit 1
+          fi
 
       - name: Publish Unified GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: Meetily v${{ needs.prepare.outputs.version }} 简体中文版 (Windows + macOS)
           generate_release_notes: true
+          fail_on_unmatched_files: true
           body: |
             ### 📦 安装包说明
 
@@ -112,8 +119,8 @@ jobs:
               ```
             - 首次录音时请在「系统设置 → 隐私与安全性」授予**麦克风**与**屏幕录制与系统音频录制**权限。
           files: |
-            release-assets/*.exe
-            release-assets/*.msi
-            release-assets/*.dmg
+            release-upload/*.exe
+            release-upload/*.msi
+            release-upload/*.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
