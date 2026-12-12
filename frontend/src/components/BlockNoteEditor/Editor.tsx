@@ -1,7 +1,10 @@
 "use client";
 
+import { useAppearance } from "@/contexts/AppearanceContext";
+
 import { useEffect } from "react";
 import type { PartialBlock, Block } from "@blocknote/core";
+import { zh } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
@@ -14,6 +17,7 @@ interface EditorProps {
 }
 
 export default function Editor({ initialContent, onChange, editable = true }: EditorProps) {
+  const { resolved } = useAppearance();
   console.log('📝 EDITOR: Initializing BlockNote editor with blocks:', {
     hasContent: !!initialContent,
     blocksCount: initialContent?.length || 0,
@@ -21,6 +25,7 @@ export default function Editor({ initialContent, onChange, editable = true }: Ed
   });
 
   const editor = useCreateBlockNote({
+    dictionary: zh,
     initialContent: initialContent as PartialBlock[] | undefined,
   });
 
@@ -47,5 +52,5 @@ export default function Editor({ initialContent, onChange, editable = true }: Ed
     };
   }, [editor, onChange]);
 
-  return <BlockNoteView editor={editor} editable={editable} theme="light" />;
+  return <BlockNoteView editor={editor} editable={editable} theme={resolved} />;
 }

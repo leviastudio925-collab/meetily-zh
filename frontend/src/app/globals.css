@@ -2,6 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
+/* An opaque tinted surface keeps scrolled content behind sticky headers. */
+body, .appearance-canvas {
+  background-color: var(--appearance-tint, var(--appearance-base));
+  background-image: linear-gradient(var(--appearance-wash), var(--appearance-wash));
+}
+
+.appearance-sidebar {
+  background-color: hsl(var(--card) / .9);
+}
+
+.appearance-reading-pane {
+  background-color: hsl(var(--card) / .65);
+}
+
+.appearance-swatch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 1px solid hsl(var(--foreground) / .28);
+}
+
+.appearance-swatch[aria-pressed="true"],
+.appearance-swatch:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
 @keyframes vibrate {
   0% {
     transform: translate(0);
@@ -78,6 +107,10 @@
 
 @layer base {
   :root {
+    --appearance-base: #f6f7f8;
+    /* Keep text readable even when the custom tint is pure black. */
+    --appearance-wash: rgba(246, 247, 248, .76);
+    color-scheme: light;
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -106,11 +139,14 @@
   }
 
   .dark {
-    --background: 0 0% 3.9%;
+    --appearance-base: #171a20;
+    --appearance-wash: rgba(23, 26, 32, .76);
+    color-scheme: dark;
+    --background: 220 16% 11%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
+    --card: 222 13% 15%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
+    --popover: 222 13% 15%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 0% 98%;
     --primary-foreground: 0 0% 9%;
@@ -141,6 +177,7 @@
   /* html, */
   body {
     @apply bg-background text-foreground;
+    min-height: 100vh;
     overflow: hidden;
     height: 100%;
   }

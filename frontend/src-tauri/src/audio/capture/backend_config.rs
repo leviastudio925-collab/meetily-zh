@@ -32,11 +32,11 @@ impl AudioCaptureBackend {
     pub fn description(&self) -> &'static str {
         match self {
             AudioCaptureBackend::ScreenCaptureKit => {
-                "Apple's ScreenCaptureKit framework - Higher level API with good compatibility"
+                "使用 Apple 的 ScreenCaptureKit 框架采集系统音频，兼容性较好。"
             }
             #[cfg(target_os = "macos")]
             AudioCaptureBackend::CoreAudio => {
-                "Direct Core Audio API - Lower latency, more control over audio pipeline"
+                "直接使用 Core Audio，延迟较低，可更细致地控制音频处理。"
             }
         }
     }

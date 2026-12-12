@@ -80,7 +80,7 @@ pub async fn api_get_template_details<R: Runtime>(
     let section_titles: Vec<String> = template
         .sections
         .iter()
-        .map(|section| section.title.clone())
+        .map(|section| section.display_title.as_ref().unwrap_or(&section.title).clone())
         .collect();
 
     let details = TemplateDetails {

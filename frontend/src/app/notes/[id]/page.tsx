@@ -30,98 +30,98 @@ const NotePage = ({ params }: PageProps) => {
   // This would normally come from your database
   const sampleData: Record<string, Note> = {
     'team-sync-dec-26': {
-      title: 'Team Sync - Dec 26',
+      title: '12 月 26 日团队例会',
       date: '2024-12-26',
-      time: '10:00 AM - 11:00 AM',
+      time: '10:00–11:00',
       attendees: ['John Doe', 'Jane Smith', 'Mike Johnson'],
-      tags: ['Team Sync', 'Weekly', 'Product'],
+      tags: ['团队例会', '每周', '产品'],
       content: `
-# Meeting Summary
-Team sync discussion about Q1 2024 goals and current project status.
+# 会议摘要
+讨论 2024 年第一季度的团队目标和项目进展。
 
-## Agenda Items
-1. Project Status Updates
-2. Q1 2024 Planning
-3. Team Concerns & Feedback
+## 会议议程
+1. 同步项目进展
+2. 制定 2024 年第一季度计划
+3. 收集团队问题与反馈
 
-## Key Decisions
-- Prioritized mobile app development for Q1
-- Scheduled weekly design reviews
-- Added two new features to the roadmap
+## 主要决定
+- 将移动应用开发列为第一季度的优先事项
+- 确定每周举行设计评审
+- 将两项新功能纳入产品规划
 
-## Action Items
-- [ ] John: Create project timeline
-- [ ] Jane: Schedule design review meetings
-- [ ] Mike: Update documentation
+## 待办事项
+- [ ] John：制定项目时间表
+- [ ] Jane：安排设计评审会议
+- [ ] Mike：更新文档
 
-## Notes
-- Discussed current project bottlenecks
-- Reviewed customer feedback from last release
-- Planned resource allocation for upcoming sprint
+## 备注
+- 讨论了当前项目遇到的瓶颈
+- 回顾了客户对上一版本的反馈
+- 规划了下一轮迭代的资源分配
       `
     },
     'product-review': {
-      title: 'Product Review',
+      title: '产品评审',
       date: '2024-12-26',
-      time: '2:00 PM - 3:00 PM',
+      time: '14:00–15:00',
       attendees: ['Sarah Wilson', 'Tom Brown', 'Alex Chen'],
-      tags: ['Product', 'Review', 'Quarterly'],
+      tags: ['产品', '评审', '季度'],
       content: `
-# Product Review Meeting
+# 产品评审会议
 
-## Overview
-Quarterly product review session with stakeholders.
+## 概述
+与相关各方举行季度产品评审会议。
 
-## Discussion Points
-1. Q4 Performance Review
-2. Feature Prioritization
-3. Customer Feedback Analysis
+## 讨论要点
+1. 回顾第四季度的表现
+2. 确定功能优先级
+3. 分析客户反馈
 
-## Action Items
-- [ ] Update product roadmap
-- [ ] Schedule user research sessions
-- [ ] Review competitor analysis
+## 待办事项
+- [ ] 更新产品规划
+- [ ] 安排用户研究
+- [ ] 审阅竞品分析
       `
     },
     'project-ideas': {
-      title: 'Project Ideas',
+      title: '项目构想',
       date: '2024-12-26',
-      tags: ['Ideas', 'Planning'],
+      tags: ['构想', '规划'],
       content: `
-# Project Ideas
+# 项目构想
 
-## New Features
-1. AI-powered meeting summaries
-2. Calendar integration
-3. Team collaboration tools
+## 新功能
+1. 用 AI 生成会议摘要
+2. 集成日历
+3. 团队协作工具
 
-## Improvements
-- Enhanced search functionality
-- Better note organization
-- Real-time collaboration
+## 改进事项
+- 增强搜索功能
+- 改进笔记整理方式
+- 支持实时协作
       `
     },
     'action-items': {
-      title: 'Action Items',
+      title: '待办事项',
       date: '2024-12-26',
-      tags: ['Tasks', 'Todo', 'Planning'],
+      tags: ['任务', '待办', '规划'],
       content: `
-# Action Items
+# 待办事项
 
-## High Priority
-- [ ] Deploy v2.0 to production
-- [ ] Fix critical security issues
-- [ ] Complete user documentation
+## 高优先级
+- [ ] 将 v2.0 部署到生产环境
+- [ ] 修复严重的安全问题
+- [ ] 完成用户文档
 
-## Medium Priority
-- [ ] Update dependencies
-- [ ] Implement error tracking
-- [ ] Add unit tests
+## 中优先级
+- [ ] 更新依赖
+- [ ] 实现错误跟踪
+- [ ] 添加单元测试
 
-## Low Priority
-- [ ] Refactor legacy code
-- [ ] Improve code documentation
-- [ ] Setup development guidelines
+## 低优先级
+- [ ] 重构旧代码
+- [ ] 完善代码文档
+- [ ] 制定开发指南
       `
     }
   };
@@ -129,7 +129,7 @@ Quarterly product review session with stakeholders.
   const note = sampleData[params.id as keyof typeof sampleData];
 
   if (!note) {
-    return <div className="p-8">Note not found</div>;
+    return <div className="p-8">未找到笔记</div>;
   }
 
   return (
@@ -155,7 +155,7 @@ Quarterly product review session with stakeholders.
           {note.attendees && (
             <div className="flex items-center gap-1">
               <Users className="w-4 h-4" />
-              <span>{note.attendees.join(', ')}</span>
+              <span>{note.attendees.join('、')}</span>
             </div>
           )}
         </div>

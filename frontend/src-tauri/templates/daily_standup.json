@@ -1,37 +1,43 @@
 {
-  "name": "Daily Standup",
-  "description": "Time-boxed daily updates for engineering/product teams.",
+  "name": "每日站会",
+  "description": "供研发和产品团队在每日站会上简要同步进展、计划和遇到的问题。",
   "sections": [
     {
       "title": "Date",
+      "display_title": "日期",
       "instruction": "YYYY-MM-DD",
       "format": "string"
     },
     {
       "title": "Attendees",
+      "display_title": "参会人员",
       "instruction": "List of participants present",
       "format": "list"
     },
     {
       "title": "Yesterday",
+      "display_title": "昨日完成",
       "instruction": "What I completed yesterday (short bullets)",
       "format": "list",
       "example_item_format": "| **Owner** | **Completed Work** |\n| --- | --- |"
     },
     {
       "title": "Today",
+      "display_title": "今日计划",
       "instruction": "Planned work for today (short bullets)",
       "format": "list",
       "example_item_format": "| **Owner** | **Planned Work** |\n| --- | --- |"
     },
     {
       "title": "Blockers",
+      "display_title": "遇到的阻碍",
       "instruction": "Any impediments and owner if known",
       "format": "list",
       "item_format": "| **Owner** | **Blocker** | Impact |\n| --- | --- | --- |"
     },
     {
       "title": "Notes",
+      "display_title": "备注",
       "instruction": "Optional quick notes or announcements",
       "format": "paragraph"
     }

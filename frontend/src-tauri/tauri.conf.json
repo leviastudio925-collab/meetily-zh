@@ -18,7 +18,6 @@
                 "preventOverflow": true,
                 "resizable": true,
                 "fullscreen": false,
-                "theme": "Light",
                 "decorations": true
             }
         ],
@@ -61,6 +60,7 @@
                         "core:menu:default",
                         "core:tray:default",
                         "core:window:allow-set-title",
+                        "core:window:allow-set-theme",
                         "store:default",
                         "notification:default",
                         "notification:allow-is-permission-granted",
@@ -81,8 +81,8 @@
     },
     "bundle": {
         "active": true,
-        "shortDescription": "Privacy-first AI meeting note taker",
-        "longDescription": "Meetily Community Edition is a free, open-source AI meeting assistant. Record meetings, transcribe audio locally and create AI summaries using local models or a provider you choose. Your recordings and transcripts stay on your device.",
+        "shortDescription": "注重隐私的 AI 会议记录助手",
+        "longDescription": "Meetily 社区版是一款免费开源的 AI 会议助手。你可以在本机录音和转写，并使用本地模型或所选服务生成摘要。录音和转写文本保存在你的设备上。",
         "category": "Productivity",
         "publisher": "Meetily",
         "homepage": "https://meetily.ai",

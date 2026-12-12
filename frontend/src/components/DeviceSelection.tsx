@@ -62,7 +62,7 @@ export function DeviceSelection({ selectedDevices, onDeviceChange, disabled = fa
       console.log('Fetched audio devices:', result);
     } catch (err) {
       console.error('Failed to fetch audio devices:', err);
-      setError('Failed to load audio devices. Please check your system audio settings.');
+      setError('加载音频设备失败，请检查系统音频设置。');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -187,7 +187,7 @@ export function DeviceSelection({ selectedDevices, onDeviceChange, disabled = fa
       // Only monitor input devices for now (microphones)
       const deviceNames = inputDevices.map(device => device.name);
       if (deviceNames.length === 0) {
-        setError('No microphone devices found to monitor');
+        setError('未找到可监测的麦克风设备');
         return;
       }
 
@@ -197,7 +197,7 @@ export function DeviceSelection({ selectedDevices, onDeviceChange, disabled = fa
       console.log('Started audio level monitoring for input devices:', deviceNames);
     } catch (err) {
       console.error('Failed to start audio level monitoring:', err);
-      setError('Failed to start audio level monitoring');
+      setError('启动音量监测失败');
     }
   };
 
@@ -324,7 +324,7 @@ export function DeviceSelection({ selectedDevices, onDeviceChange, disabled = fa
           {/* Audio Level Meters for Input Devices */}
           {showLevels && inputDevices.length > 0 && (
             <div className="space-y-2 pt-2 border-t border-gray-100">
-              <p className="text-xs text-gray-600 font-medium">Microphone Levels:</p>
+              <p className="text-xs text-gray-600 font-medium">麦克风音量：</p>
               {inputDevices.map((device) => {
                 const levelData = audioLevels.get(device.name);
                 return (

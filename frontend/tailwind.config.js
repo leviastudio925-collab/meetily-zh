@@ -1,3 +1,5 @@
+const { themeColors, palettePlugin } = require('./theme-palette.cjs');
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
     darkMode: ['class'],
@@ -8,6 +10,7 @@ module.exports = {
   ],
   theme: {
   	extend: {
+      ...themeColors,
   		fontFamily: {
   			sans: [
   				'var(--font-source-sans-3)'
@@ -86,6 +89,7 @@ module.exports = {
   	}
   },
   plugins: [
+    palettePlugin,
     require("tailwindcss-animate"),
     require("@tailwindcss/typography"),
     require("@tailwindcss/container-queries"),

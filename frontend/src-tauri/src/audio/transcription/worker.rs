@@ -231,7 +231,7 @@ pub fn start_transcription_task<R: Runtime>(
                 error!("Failed to initialize transcription engine");
                 let _ = app.emit("transcription-error", serde_json::json!({
                     "error": e,
-                    "userMessage": "Recording failed: Unable to initialize speech recognition. Please check your model settings.",
+                    "userMessage": "录音失败，无法初始化语音识别。请检查模型设置。",
                     "actionable": true,
                     "phase": "active"
                 }));
@@ -478,7 +478,7 @@ async fn transcribe_chunk_with_provider<R: Runtime>(
                         "transcription-error",
                         &serde_json::json!({
                             "error": transcription_error.to_string(),
-                            "userMessage": format!("Transcription failed: {}", transcription_error),
+                            "userMessage": format!("转写失败：{}", transcription_error),
                             "actionable": false,
                             "phase": "active"
                         }),
@@ -496,7 +496,7 @@ async fn transcribe_chunk_with_provider<R: Runtime>(
                         "transcription-error",
                         &serde_json::json!({
                             "error": transcription_error.to_string(),
-                            "userMessage": format!("Transcription failed: {}", transcription_error),
+                            "userMessage": format!("转写失败：{}", transcription_error),
                             "actionable": false,
                             "phase": "active"
                         }),
@@ -518,7 +518,7 @@ async fn transcribe_chunk_with_provider<R: Runtime>(
                         "transcription-error",
                         &serde_json::json!({
                             "error": error.to_string(),
-                            "userMessage": format!("Transcription failed: {}", error),
+                            "userMessage": format!("转写失败：{}", error),
                             "actionable": false,
                             "phase": "active"
                         }),

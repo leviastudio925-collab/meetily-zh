@@ -1,41 +1,48 @@
 {
-      "name": "Client / Sales Meeting",
-      "description": "Capture client goals, deliverables, and next steps.",
+      "name": "客户与销售会议",
+      "description": "记录客户目标、约定的交付成果和后续安排。",
       "sections": [
         {
           "title": "Meeting Metadata",
+          "display_title": "会议基本信息",
           "instruction": "Date, time, location/modality, account manager",
           "format": "string"
         },
         {
           "title": "Attendees",
+          "display_title": "参会人员",
           "instruction": "Client and vendor attendees with roles",
           "format": "list"
         },
         {
           "title": "Client Goals & Success Criteria",
+          "display_title": "客户目标与成功标准",
           "instruction": "What the client wants to achieve and how success will be measured",
           "format": "paragraph"
         },
         {
           "title": "Agreed Deliverables",
+          "display_title": "约定的交付成果",
           "instruction": "Deliverables, owners, and due dates",
           "format": "list",
           "item_format": "| **Deliverable** | **Owner** | **Due Date** |\n| --- | --- | --- |"
         },
         {
           "title": "Commercial Terms Discussed",
+          "display_title": "讨论的商务条款",
           "instruction": "Pricing, SLAs, payment terms or contract items discussed",
           "format": "paragraph"
         },
         {
           "title": "Risks & Concerns",
+          "display_title": "风险与顾虑",
           "instruction": "Client concerns, blockers, or escalation items",
           "format": "list",
           "item_format": "| **Concern** | **Impact** | **Owner** |\n| --- | --- | --- |"
         },
         {
           "title": "Next Steps",
+          "display_title": "后续安排",
           "instruction": "Actions, owners, and due dates",
           "format": "list",
           "item_format": "| **Owner** | **Action** | **Due Date** |\n| --- | --- | --- |"

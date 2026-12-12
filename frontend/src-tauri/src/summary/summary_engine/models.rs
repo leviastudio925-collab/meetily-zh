@@ -130,7 +130,7 @@ pub struct ModelDef {
     /// This is what's stored in database as model field when provider="builtin-ai"
     pub name: String,
 
-    /// Display name for UI (e.g., "Gemma 3 1B (Fast)")
+    /// Display name for UI (e.g., "Gemma 3 1B（快速）")
     pub display_name: String,
 
     /// GGUF filename on disk (e.g., "gemma-3-1b-it-q4_0.gguf")
@@ -166,7 +166,7 @@ pub fn get_available_models() -> Vec<ModelDef> {
         // Qwen 3.5 2B - Balanced tier
         ModelDef {
             name: "qwen3.5:2b".to_string(),
-            display_name: "Qwen 3.5 2B (Balanced)".to_string(),
+            display_name: "Qwen 3.5 2B（均衡）".to_string(),
             gguf_file: "Qwen3.5-2B-Q4_K_M.gguf".to_string(),
             template: "qwen3.5_nonthinking".to_string(),
             download_url: "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf".to_string(),
@@ -174,12 +174,12 @@ pub fn get_available_models() -> Vec<ModelDef> {
             context_size: 32768,
             layer_count: 24,
             sampling: SamplingParams::qwen35_summary(vec!["<|im_end|>".to_string()]),
-            description: "Balanced Qwen 3.5 model for built-in summaries. Higher quality with modest local requirements.".to_string(),
+            description: "适用于本地摘要，在生成质量和硬件需求之间取得平衡。".to_string(),
         },
         // Qwen 3.5 4B - High quality tier
         ModelDef {
             name: "qwen3.5:4b".to_string(),
-            display_name: "Qwen 3.5 4B (High Quality)".to_string(),
+            display_name: "Qwen 3.5 4B（高质量）".to_string(),
             gguf_file: "Qwen3.5-4B-Q4_K_M.gguf".to_string(),
             template: "qwen3.5_nonthinking".to_string(),
             download_url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf".to_string(),
@@ -187,12 +187,12 @@ pub fn get_available_models() -> Vec<ModelDef> {
             context_size: 32768,
             layer_count: 32,
             sampling: SamplingParams::qwen35_summary(vec!["<|im_end|>".to_string()]),
-            description: "High-quality Qwen 3.5 model for built-in summaries. Best local Qwen option in the current lineup.".to_string(),
+            description: "适用于高质量本地摘要，是当前内置 Qwen 系列中质量最高的选项。".to_string(),
         },
         // Gemma 3 4B - Legacy alternative retained for users who prefer Gemma output.
         ModelDef {
             name: "gemma3:4b".to_string(),
-            display_name: "Gemma 3 4B (Balanced)".to_string(),
+            display_name: "Gemma 3 4B（均衡）".to_string(),
             gguf_file: "gemma-3-4b-it-Q4_K_M.gguf".to_string(),
             template: "gemma3".to_string(),
             download_url: "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf".to_string(),
@@ -200,12 +200,12 @@ pub fn get_available_models() -> Vec<ModelDef> {
             context_size: 32768,
             layer_count: 35,
             sampling: SamplingParams::gemma3_instruct(vec!["<end_of_turn>".to_string()]),
-            description: "Balanced model. Great quality/speed trade-off. Requires ~3.5GB RAM.".to_string(),
+            description: "兼顾摘要质量和速度，约需 3.5 GB 内存。".to_string(),
         },
         // Gemma 3 1B - Visible legacy tier retained for already-shipped users.
         ModelDef {
             name: "gemma3:1b".to_string(),
-            display_name: "Gemma 3 1B (Fast)".to_string(),
+            display_name: "Gemma 3 1B（快速）".to_string(),
             gguf_file: "gemma-3-1b-it-Q8_0.gguf".to_string(),
             template: "gemma3".to_string(),
             download_url: "https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/main/google_gemma-3-1b-it-Q8_0.gguf".to_string(),
@@ -213,7 +213,7 @@ pub fn get_available_models() -> Vec<ModelDef> {
             context_size: 32768,
             layer_count: 26,
             sampling: SamplingParams::gemma3_instruct(vec!["<end_of_turn>".to_string()]),
-            description: "Fastest model. Runs on any hardware with ~1GB RAM. Good for quick summaries.".to_string(),
+            description: "适合快速生成摘要，约需 1 GB 内存。".to_string(),
         },
     ]
 }
@@ -334,7 +334,7 @@ mod tests {
     #[test]
     fn qwen35_models_are_registered_with_expected_metadata() {
         let qwen_2b = get_model_by_name("qwen3.5:2b").expect("qwen 2b model should exist");
-        assert_eq!(qwen_2b.display_name, "Qwen 3.5 2B (Balanced)");
+        assert_eq!(qwen_2b.display_name, "Qwen 3.5 2B（均衡）");
         assert_eq!(qwen_2b.gguf_file, "Qwen3.5-2B-Q4_K_M.gguf");
         assert_eq!(qwen_2b.template, "qwen3.5_nonthinking");
         assert_eq!(
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(qwen_2b.sampling, SamplingParams::qwen35_summary(vec!["<|im_end|>".to_string()]));
 
         let qwen_4b = get_model_by_name("qwen3.5:4b").expect("qwen 4b model should exist");
-        assert_eq!(qwen_4b.display_name, "Qwen 3.5 4B (High Quality)");
+        assert_eq!(qwen_4b.display_name, "Qwen 3.5 4B（高质量）");
         assert_eq!(qwen_4b.gguf_file, "Qwen3.5-4B-Q4_K_M.gguf");
         assert_eq!(qwen_4b.template, "qwen3.5_nonthinking");
         assert_eq!(

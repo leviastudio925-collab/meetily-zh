@@ -42,7 +42,7 @@ export function BetaSettings() {
                   {BETA_FEATURE_NAMES[featureKey]}
                 </h3>
                 <span className="px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
-                  BETA
+                  测试版
                 </span>
               </div>
               <p className="text-sm text-gray-600">

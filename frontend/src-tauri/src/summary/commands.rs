@@ -545,7 +545,7 @@ pub async fn api_process_transcript<R: Runtime>(
 
     log_info!("🚀 Background task spawned for meeting_id: {}", &m_id);
     Ok(ProcessTranscriptResponse {
-        message: "Summary generation started".to_string(),
+        message: "已开始生成摘要".to_string(),
         process_id: started_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
     })
 }

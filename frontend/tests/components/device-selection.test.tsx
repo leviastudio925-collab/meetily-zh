@@ -26,7 +26,9 @@ test('recording device settings render after loading without OS plugin internals
   await act(async () => {
     renderer = create(<DeviceSelection selectedDevices={{ micDevice: null, systemDevice: null }} onDeviceChange={() => {}} />);
   });
-  expect(JSON.stringify(renderer!.toJSON())).toContain('System Audio');
+  const labels = renderer!.root.findAllByType('label');
+  expect(labels.find(label => label.props.htmlFor === 'mic-selection')?.children).toEqual(['麦克风']);
+  expect(labels.find(label => label.props.htmlFor === 'system-selection')?.children).toEqual(['系统音频']);
 });
 
 test('unavailable saved selections remain selected without resetting preferences', async () => {
